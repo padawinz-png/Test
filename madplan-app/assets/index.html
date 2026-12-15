@@ -6,7 +6,7 @@
 <title>Madplan</title>
 <!-- Bump content-version on every change so installed apps pick it up.
      min-app-version = lowest APK versionCode this page works with. -->
-<meta name="content-version" content="2">
+<meta name="content-version" content="3">
 <meta name="min-app-version" content="4">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -112,6 +112,23 @@ body.t4 .item.done .box{background:#3fbf74;border-color:#3fbf74}
 .shead{display:flex;align-items:center;gap:12px;padding-bottom:6px}
 .prog{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
 .prog.all{color:var(--accent)}
+.offer{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.offer:last-child{border-bottom:0}
+.offer img,.offer .noimg{width:52px;height:52px;border-radius:10px;object-fit:contain;background:#fff;flex-shrink:0}
+.offer .noimg{background:#26262c}
+.oinfo{flex:1;min-width:0}.oname{font-size:14px;font-weight:500}
+.osub{font-size:11.5px;color:var(--muted);margin-top:2px}
+.otag{color:var(--accent)}
+.oprice{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px;white-space:nowrap}
+.oprice b{font-size:16px;color:var(--accent)}.oprice s{font-size:11.5px;color:var(--muted)}
+.pct{font-size:11px;font-weight:700;background:#3d2a14;color:var(--accent);border-radius:999px;padding:1px 7px}
+.mb{font-size:11px;color:var(--muted)}
+.ghead{display:flex;align-items:center;gap:8px;padding-bottom:4px}
+.inp{width:100%;background:#1f1f24;border:1px solid #2e2e36;color:var(--text);border-radius:10px;padding:11px 12px;font:15px var(--font)}
+.btn[disabled]{opacity:.45}.btn.ghost{background:none;color:var(--accent);border:1px solid var(--accent);margin:12px auto 4px}
+.lnk{font-size:12px;color:var(--muted);text-decoration:underline}
+.warn{color:#ffb0b0}.small{font-size:12px}
+.chip{font-size:10.5px;font-weight:700;background:var(--accent);color:var(--accentText);border-radius:999px;padding:2px 7px;margin-left:6px;vertical-align:1px}
 .item .nm small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
 .item .pr{font-size:13px;color:var(--muted);white-space:nowrap}
 .item.done .nm{text-decoration:line-through;color:var(--muted)}
@@ -151,11 +168,13 @@ body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3
 <nav>
   <button data-p="plan" class="on"></button>
   <button data-p="shop"></button>
+  <button data-p="offers"></button>
   <button data-p="info"></button>
 </nav>
 <main>
   <section class="page on" id="plan"></section>
   <section class="page" id="shop"></section>
+  <section class="page" id="offers"></section>
   <section class="page" id="info"></section>
 </main>
 
@@ -218,6 +237,25 @@ const UI={
  seeSwaps:["See <b>Info → Lunch swaps</b> for alternatives.","Se <b>Info → Frokostalternativer</b> for andre muligheder."],
  basket:[(a,b)=>`${a} of ${b} in the basket`,(a,b)=>`${a} af ${b} i kurven`],
  priceNote:["Prices are approximate (REMA 1000, Nov 2026). Original total with potatoes + apples <b>≈ 300 kr</b>; blueberries and almonds add ~25–35 kr.","Priserne er cirka (REMA 1000, nov. 2026). Oprindelig total med kartofler + æbler <b>≈ 300 kr</b>; blåbær og mandler lægger ~25–35 kr oveni."],
+ tabOffers:["Offers","Tilbud"],tOffers:["Offers","Tilbud"],subOffers:["REMA 1000","REMA 1000"],
+ subOffersN:[n=>`REMA 1000 · ${n} offers today`,n=>`REMA 1000 · ${n} tilbud i dag`],
+ keyTitle:["Connect prej.app","Forbind prej.app"],
+ keyHelp:["Paste your API key from prej.dk/api. It is saved only on this phone. The app uses at most a few of your 25 daily requests: offers are fetched once a day and stored.","Indsæt din API-nøgle fra prej.dk/api. Den gemmes kun på denne telefon. Appen bruger højst få af dine 25 daglige forespørgsler: tilbud hentes én gang om dagen og gemmes."],
+ save:["Save","Gem"],loading:["Fetching offers…","Henter tilbud…"],
+ noData:["No offers fetched yet.","Ingen tilbud hentet endnu."],
+ err_key:["The API key was rejected. Remove it below and paste it again.","API-nøglen blev afvist. Fjern den nedenfor og indsæt den igen."],
+ err_quota:["prej.app's daily limit is used up. New requests are possible after 01:00 (00:00 UTC).","Den daglige grænse hos prej.app er brugt. Nye forespørgsler kan laves efter kl. 01:00 (00:00 UTC)."],
+ err_cap:["Stopped at 20 requests today to protect your quota. Try again tomorrow.","Stoppet ved 20 forespørgsler i dag for at spare din kvote. Prøv igen i morgen."],
+ err_net:["Could not reach prej.app. Showing saved offers.","Kunne ikke nå prej.app. Viser gemte tilbud."],
+ relevant:["For your meal plan","Til din madplan"],noRelevant:["None of your items are on offer at REMA 1000 right now.","Ingen af dine varer er på tilbud i REMA 1000 lige nu."],
+ swapTag:["swap option","alternativ"],allOffers:["All REMA 1000 offers","Alle REMA 1000-tilbud"],
+ search:["Search offers…","Søg i tilbud…"],noHits:["No offers match.","Ingen tilbud matcher."],
+ showAll:[n=>`Show all ${n}`,n=>`Vis alle ${n}`],until:["until","til og med"],for:["for","for"],
+ dataFrom:["Prices from","Priser fra"],usedToday:[(a,b)=>`${a}/${b} requests used today`,(a,b)=>`${a}/${b} forespørgsler brugt i dag`],
+ partial:[(a,b)=>`showing ${a} of ${b}`,(a,b)=>`viser ${a} af ${b}`],
+ refresh:["Fetch new offers","Hent nye tilbud"],upToDate:["Offers are up to date","Tilbuddene er opdaterede"],
+ removeKey:["Remove API key","Fjern API-nøgle"],removeKeyQ:["Remove the API key from this phone?","Fjern API-nøglen fra denne telefon?"],
+ onOffer:["Offer","Tilbud"],
  byCat:["By category","Kategori"],byMeal:["By meal","Måltid"],alsoIn:["also for","også til"],
  mealNote:["Amounts are what each meal uses in a week. Items used in several meals are ticked everywhere at once.","Mængderne er hvad hvert måltid bruger på en uge. Varer der bruges i flere måltider, bliver krydset af alle steder på én gang."],
  clear:["Clear all ticks","Fjern alle flueben"],
@@ -269,7 +307,7 @@ function renderShop(){
   const done=store.get('shop',{}),view=store.get('shopView','cat');
   const ITEMS={};SHOP.forEach(([cat,its])=>its.forEach(it=>ITEMS[it[0]]=it));
   const row=(id,q,extra)=>{const [,n,,pr]=ITEMS[id];
-    return `<div class="item ${done[id]?'done':''}" onclick="tog('${id}')"><div class="box">${done[id]?'✓':''}</div><div class="nm">${tr(n)}${q?`<small>${q}${extra||''}</small>`:''}</div><div class="pr">${view==='cat'&&pr?'~'+pr+' kr':''}</div></div>`};
+    return `<div class="item ${done[id]?'done':''}" onclick="tog('${id}')"><div class="box">${done[id]?'✓':''}</div><div class="nm">${tr(n)}${offersFor(id).length?`<span class="chip">${u('onOffer')}</span>`:''}${q?`<small>${q}${extra||''}</small>`:''}</div><div class="pr">${view==='cat'&&pr?'~'+pr+' kr':''}</div></div>`};
   const ids=Object.keys(ITEMS),checked=ids.filter(id=>done[id]).length;
   let h=`<div class="seg"><button class="${view==='cat'?'on':''}" onclick="setShopView('cat')">${u('byCat')}</button><button class="${view==='meal'?'on':''}" onclick="setShopView('meal')">${u('byMeal')}</button></div>`;
   if(view==='cat'){
@@ -307,14 +345,139 @@ function renderInfo(){
   <div class="card note">${u('source')}</div>`;
 }
 
+// ---------- Tilbud (offers from api.prej.app) ----------
+// Quota: the free key allows 25 requests a day (reset 00:00 UTC). We fetch all REMA 1000
+// offers at most once per nightly data refresh, cache them, and do everything else locally.
+const PREJ='https://api.prej.app/v1/offers?chain=rema1000&limit=100&page=';
+const MAX_PAGES=5, DAILY_CAP=20, RETRY_MIN=60;
+// Words that make an offer relevant: [shopping id or swap key, words a product-name word starts with, excluded words]
+const MATCH=[
+ ['oats',['havregryn','havrefras'],['fras']],['milk',['skummetmælk','minimælk']],['protein',['proteinpulver','whey']],
+ ['blue',['blåbær'],['muffin','yoghurt','skyr','juice','marmelade','syltetøj']],['almonds',['mandel','mandler'],['marcipan','mælk','drik','chokolade']],
+ ['cinnamon',['kanel'],['snegl','stang','kage','gifler']],['rye',['rugbrød'],['chips']],
+ ['tuna',['tun','tunfisk','tunstykker'],['tunge']],['cottage',['hytteost','cottage']],['carrots',['gulerod','gulerød']],
+ ['skyr',['skyr']],['apples',['æble','æbler'],['juice','most','eddike','mos','kage','chips','tærte']],
+ ['chicken',['kyllingebryst','kyllingefilet','kyllingeinderfilet','inderfilet']],['oil',['olie','rapsolie','olivenolie'],['sardin','tun','makrel','sild']],
+ ['lentils',['linser']],['potatoes',['kartofler','kartoffel'],['chips','mos','salat','både','fritter']],
+ ['pasta',['pasta','fuldkornspasta','penne','fusilli','spaghetti'],['sauce','salat']],['chickpeas',['kikærter']],['rice',['ris','brune'],['kiks','engrød','papir','mælk','alamande']]
+];
+const SWAP_NAMES={potatoes:['Potatoes','Kartofler'],pasta:['Whole-wheat pasta','Fuldkornspasta'],chickpeas:['Chickpeas','Kikærter'],rice:['Brown rice','Brune ris']};
+const cph=()=>{const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Copenhagen',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date());
+  const g=t=>p.find(x=>x.type===t).value;return {date:`${g('year')}-${g('month')}-${g('day')}`,mins:(+g('hour')%24)*60+ +g('minute')}};
+const shiftDay=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+const utcDay=()=>new Date().toISOString().slice(0,10);
+function usedToday(){const q=store.get('prejUse',{});return q.day===utcDay()?q.n:0}
+function countRequest(){store.set('prejUse',{day:utcDay(),n:usedToday()+1})}
+// Newest data the API can have right now: today's after the nightly run (done by 04:25), else yesterday's.
+function expectedAsOf(){const t=cph();return t.mins>=4*60+30?t.date:shiftDay(t.date,-1)}
+function offersStale(){
+  const c=store.get('offers',null);
+  if(!c) return true;
+  if(c.as_of>=expectedAsOf()) return false;
+  return Date.now()-(c.fetchedAt||0)>RETRY_MIN*60000;
+}
+let offersBusy=false, offersErr=null;
+async function fetchOffers(force){
+  const key=store.get('prejKey','');
+  if(!key||offersBusy) return;
+  if(!force&&!offersStale()) return;
+  if(usedToday()+1>DAILY_CAP){offersErr='cap';renderOffers();return}
+  offersBusy=true;offersErr=null;renderOffers();
+  try{
+    let all=[],as_of=null,total=0;
+    for(let page=1;page<=MAX_PAGES;page++){
+      if(usedToday()>=DAILY_CAP) break;
+      countRequest();
+      const r=await fetch(PREJ+page,{headers:{Authorization:'Bearer '+key}});
+      if(r.status===401||r.status===403) throw 'key';
+      if(r.status===429) throw 'quota';
+      if(!r.ok) throw 'net';
+      const d=await r.json();
+      as_of=d.as_of;total=d.total;
+      all=all.concat(d.offers.map(o=>({n:o.name,b:o.brand,img:o.image_url,p:o.price,np:o.normal_price,pct:o.discount_pct,q:o.quantity_label,up:o.unit_price_label,s:o.offer_starts,e:o.offer_ends,mb:o.multi_buy?[o.multi_buy.quantity,o.multi_buy.price]:null})));
+      if(page*100>=total) break;
+    }
+    store.set('offers',{as_of,total,fetchedAt:Date.now(),list:all});
+  }catch(e){
+    offersErr=typeof e==='string'?e:'net';
+    const c=store.get('offers',null); if(c){c.fetchedAt=Date.now();store.set('offers',c)} // wait before retrying
+  }
+  offersBusy=false;renderOffers();if(cur==='shop')renderShop();
+}
+const words=s=>(s||'').toLowerCase().split(/[^a-zæøåéü0-9]+/).filter(Boolean);
+function matchOffer(o){
+  const ws=words(o.n);const hits=[];
+  MATCH.forEach(([id,pre,ex])=>{
+    if(ex&&ws.some(w=>ex.some(x=>w.includes(x)))) return;
+    if(ws.some(w=>pre.some(p=>p.length<=3?w===p:w.startsWith(p)))) hits.push(id);
+  });
+  return hits;
+}
+function offersFor(id){const c=store.get('offers',null);return c?c.list.filter(o=>matchOffer(o).includes(id)&&o.e>=cph().date):[]}
+const kr=o=>(o/100).toFixed(2).replace('.',lang==='da'?',':'.');
+function endTxt(d){const x=new Date(d+'T12:00:00Z');return u('until')+' '+x.toLocaleDateString(lang==='da'?'da-DK':'en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})}
+function offerRow(o,tag){
+  return `<div class="offer">${o.img?`<img src="${o.img}" loading="lazy" alt="">`:'<div class="noimg"></div>'}
+   <div class="oinfo"><div class="oname">${o.n}</div><div class="osub">${[o.b,o.q].filter(Boolean).join(' · ')}</div>
+   <div class="osub">${o.e?endTxt(o.e):''}${tag?` · <span class="otag">${tag}</span>`:''}</div></div>
+   <div class="oprice"><b>${kr(o.p)}</b>${o.np?`<s>${kr(o.np)}</s>`:''}${o.pct?`<span class="pct">-${o.pct}%</span>`:''}${o.mb?`<span class="mb">${o.mb[0]} ${u('for')} ${kr(o.mb[1])}</span>`:''}</div></div>`;
+}
+let offersQ='',offersShowAll=false;
+function renderOffers(){
+  const key=store.get('prejKey','');const el=$('#offers');if(!el)return;
+  if(!key){
+    el.innerHTML=`<div class="card"><div class="mtitle">${u('keyTitle')}</div><div class="note" style="margin:8px 0 12px">${u('keyHelp')}</div>
+      <input id="keyIn" class="inp" placeholder="prej_…" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn" style="margin:12px 0 0" onclick="saveKey()">${u('save')}</button></div>`;
+    if(cur==='offers')setSub(u('subOffers'));return;
+  }
+  const c=store.get('offers',null),today=cph().date;
+  let h='';
+  if(offersBusy) h+=`<div class="card note">${u('loading')}</div>`;
+  if(offersErr) h+=`<div class="card note warn">${u('err_'+offersErr)}</div>`;
+  if(!c&&!offersBusy&&!offersErr) h+=`<div class="card note">${u('noData')}</div>`;
+  if(c){
+    const live=c.list.filter(o=>!o.e||o.e>=today);
+    // Relevant: grouped by the plan's shopping items, then the swap options
+    const ITEMS={};SHOP.forEach(([,its])=>its.forEach(it=>ITEMS[it[0]]=it));
+    const groups=[];MATCH.forEach(([id])=>{const os=live.filter(o=>matchOffer(o).includes(id));if(os.length)groups.push([id,os])});
+    h+=`<div class="sec">${u('relevant')}</div>`;
+    if(!groups.length) h+=`<div class="card note">${u('noRelevant')}</div>`;
+    groups.forEach(([id,os])=>{
+      const name=ITEMS[id]?tr(ITEMS[id][1]):tr(SWAP_NAMES[id]);const swap=!ITEMS[id];
+      h+=`<div class="card"><div class="ghead"><span class="mtitle">${name}</span>${swap?`<span class="pill">${u('swapTag')}</span>`:''}</div>${os.map(o=>offerRow(o)).join('')}</div>`;
+    });
+    const q=offersQ.trim().toLowerCase();
+    const list=q?live.filter(o=>(o.n+' '+(o.b||'')).toLowerCase().includes(q)):live;
+    h+=`<div class="sec">${u('allOffers')} (${live.length})</div>
+      <div style="margin:0 16px 8px"><input class="inp" placeholder="${u('search')}" value="${offersQ.replace(/"/g,'&quot;')}" oninput="offersQ=this.value;renderOfferList()"></div>
+      <div class="card" id="olist"></div>`;
+    h+=`<div class="card note small">${u('dataFrom')} ${c.as_of?new Date(c.as_of+'T12:00:00Z').toLocaleDateString(lang==='da'?'da-DK':'en-GB',{day:'numeric',month:'short',timeZone:'UTC'}):'?'} · ${u('usedToday')(usedToday(),DAILY_CAP)}${c.total>c.list.length?' · '+u('partial')(c.list.length,c.total):''}</div>`;
+  }
+  h+=`<button class="btn" ${offersBusy||!offersStale()?'disabled':''} onclick="fetchOffers(true)">${offersStale()?u('refresh'):u('upToDate')}</button>
+    <div style="text-align:center"><a class="lnk" onclick="if(confirm(u('removeKeyQ'))){store.set('prejKey','');renderOffers()}">${u('removeKey')}</a></div>`;
+  el.innerHTML=h;
+  if(c) renderOfferList();
+  if(cur==='offers') setSub(c?u('subOffersN')(c.list.filter(o=>!o.e||o.e>=today).length):u('subOffers'));
+}
+function renderOfferList(){
+  const c=store.get('offers',null),el=$('#olist');if(!c||!el)return;const today=cph().date;
+  const q=offersQ.trim().toLowerCase();
+  const list=c.list.filter(o=>(!o.e||o.e>=today)&&(!q||(o.n+' '+(o.b||'')).toLowerCase().includes(q)));
+  const shown=offersShowAll||q?list:list.slice(0,30);
+  el.innerHTML=(shown.length?shown.map(o=>offerRow(o)).join(''):`<div class="note">${u('noHits')}</div>`)+
+    (shown.length<list.length?`<button class="btn ghost" onclick="offersShowAll=true;renderOfferList()">${u('showAll')(list.length)}</button>`:'');
+}
+function saveKey(){const v=$('#keyIn').value.trim();if(!v)return;store.set('prejKey',v);offersErr=null;renderOffers();fetchOffers(true)}
+
 let cur='plan';
 function setSub(s){$('#subtitle').textContent=s}
 function show(p){
   cur=p;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.id===p));
-  $('#title').textContent=u({plan:'tPlan',shop:'tShop',info:'tInfo'}[p]);
-  if(p==='shop') renderShop(); else setSub(u(p==='plan'?'subPlan':'subInfo'));
+  $('#title').textContent=u({plan:'tPlan',shop:'tShop',offers:'tOffers',info:'tInfo'}[p]);
+  if(p==='shop'){renderShop();fetchOffers()} else if(p==='offers'){renderOffers();fetchOffers()} else setSub(u(p==='plan'?'subPlan':'subInfo'));
   store.set('tab',p);
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{show(b.dataset.p);window.scrollTo(0,0)});
@@ -322,8 +485,8 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{show(b.dataset
 function setLang(l){
   lang=l;store.set('lang',l);document.documentElement.lang=l;
   document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
-  document.querySelectorAll('nav button').forEach(b=>b.textContent=u({plan:'tabPlan',shop:'tabShop',info:'tabInfo'}[b.dataset.p]));
-  renderPlan();renderShop();renderInfo();show(cur);
+  document.querySelectorAll('nav button').forEach(b=>b.textContent=u({plan:'tabPlan',shop:'tabShop',offers:'tabOffers',info:'tabInfo'}[b.dataset.p]));
+  renderPlan();renderShop();renderOffers();renderInfo();show(cur);
   if(updKind)updShow(updKind);
 }
 document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
