@@ -125,11 +125,10 @@ body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3
 .opt b{display:block;font-size:15px}.opt span{font-size:12px;color:#777}
 </style>
 </head>
-<body class="t1">
+<body class="t2">
 <header>
   <h1 id="title">Madplan</h1>
   <div class="sub" id="subtitle">~1500 kcal · high protein · REMA 1000</div>
-  <button class="themeBtn" onclick="openSheet()">Design</button>
 </header>
 <nav>
   <button data-p="plan" class="on">Meal plan</button>
@@ -142,10 +141,6 @@ body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3
   <section class="page" id="info"></section>
 </main>
 
-<div id="sheet" onclick="if(event.target===this)closeSheet()"><div class="pan">
-  <h3>Choose design</h3>
-  <div id="opts"></div>
-</div></div>
 
 <script>
 const MEALS=[
@@ -191,8 +186,8 @@ function renderPlan(){
   const [p,c,f]=DAY.split;
   let h=`<div class="card sum"><div class="lbl">Daily total</div><div class="big">~${DAY.kcal} kcal</div>
    <div class="macros"><div><b>${DAY.p} g</b><span>Protein</span></div><div><b>${DAY.c} g</b><span>Carbs</span></div><div><b>${DAY.f} g</b><span>Fat</span></div><div><b>${DAY.fib} g</b><span>Fiber</span></div></div>
-   <div class="split"><div style="width:${p}%;background:var(--accent)"></div><div style="width:${c}%;background:#e0a43a"></div><div style="width:${f}%;background:#5b8bd6"></div><div style="flex:1;background:var(--line)"></div></div>
-   <div class="legend"><span><i style="background:var(--accent)"></i>Protein ${p}%</span><span><i style="background:#e0a43a"></i>Carbs ${c}%</span><span><i style="background:#5b8bd6"></i>Fat ${f}%</span></div></div>`;
+   <div class="split"><div style="width:${p}%;background:var(--accent)"></div><div style="width:${c}%;background:#4cc38a"></div><div style="width:${f}%;background:#5b8bd6"></div><div style="flex:1;background:var(--line)"></div></div>
+   <div class="legend"><span><i style="background:var(--accent)"></i>Protein ${p}%</span><span><i style="background:#4cc38a"></i>Carbs ${c}%</span><span><i style="background:#5b8bd6"></i>Fat ${f}%</span></div></div>`;
   MEALS.forEach((m,i)=>{
     const t=m.tot;
     h+=`<div class="card meal" id="m${i}"><div class="mhead" onclick="this.parentNode.classList.toggle('open')">
@@ -260,7 +255,7 @@ function renderOpts(){const t=document.body.className;
 function openSheet(){renderOpts();$('#sheet').classList.add('on')}
 function closeSheet(){$('#sheet').classList.remove('on')}
 
-document.body.className=store.get('theme','t1');
+document.body.className='t2';
 renderPlan();renderShop();renderInfo();show(store.get('tab','plan'));
 </script>
 </body>
