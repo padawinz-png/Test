@@ -6,7 +6,7 @@
 <title>Madplan</title>
 <!-- Bump content-version on every change so installed apps pick it up.
      min-app-version = lowest APK versionCode this page works with. -->
-<meta name="content-version" content="1">
+<meta name="content-version" content="2">
 <meta name="min-app-version" content="4">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -104,6 +104,14 @@ body.t4 .box{border-radius:8px;border-width:3px;border-color:#c9bde8}
 body.t3 .item.done .box{background:var(--text)}
 body.t4 .item.done .box{background:#3fbf74;border-color:#3fbf74}
 .item .nm{flex:1}
+.seg{display:flex;margin:12px 16px 4px;background:#1f1f24;border-radius:10px;padding:3px}
+.seg button{flex:1;border:0;background:none;color:#8d8d98;font:600 13px var(--font);padding:8px;border-radius:8px}
+.seg button.on{background:#34343c;color:var(--text)}
+.card .item{margin:0;padding:12px 0;background:none}
+.card .item:last-child{border-bottom:0;padding-bottom:2px}
+.shead{display:flex;align-items:center;gap:12px;padding-bottom:6px}
+.prog{margin-left:auto;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap}
+.prog.all{color:var(--accent)}
 .item .nm small{display:block;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px}
 .item .pr{font-size:13px;color:var(--muted);white-space:nowrap}
 .item.done .nm{text-decoration:line-through;color:var(--muted)}
@@ -188,6 +196,13 @@ const SHOP=[
  [["Fruit & veg","Frugt & grønt"],[["carrots",["Carrots","Gulerødder"],["3 kg","3 kg"],36],["blue",["Blueberries (frozen)","Blåbær (frost)"],["~350 g","~350 g"],null],["apples",["Apples","Æbler"],["4 (½ per day)","4 (½ om dagen)"],null]]],
  [["Pantry","Basisvarer"],[["oil",["Cooking oil","Madolie"],["~65 ml / week","~65 ml / uge"],null],["cinnamon",["Cinnamon","Kanel"],["",""],null]]]
 ];
+// Shopping per meal: [shopping item id, weekly amount for this meal]
+const MEAL_SHOP=[
+ [["oats",["280 g / week","280 g / uge"]],["milk",["1.75 L / week","1,75 L / uge"]],["protein",["140 g / week","140 g / uge"]],["blue",["350 g / week","350 g / uge"]],["almonds",["70 g / week","70 g / uge"]],["cinnamon",["a pinch a day","et drys om dagen"]]],
+ [["rye",["14 slices (2 loaves)","14 skiver (2 brød)"]],["tuna",["7 cans","7 dåser"]],["cottage",["350 g / week","350 g / uge"]],["carrots",["700 g / week","700 g / uge"]]],
+ [["skyr",["1.4 kg / week","1,4 kg / uge"]],["apples",["3½ / week (buy 4)","3½ / uge (køb 4)"]],["cinnamon",["a pinch a day","et drys om dagen"]]],
+ [["chicken",["1.05 kg / week","1,05 kg / uge"]],["oil",["63 ml / week","63 ml / uge"]],["carrots",["1.75 kg / week","1,75 kg / uge"]],["lentils",["280 g dry / week","280 g tørre / uge"]],["cottage",["210 g / week","210 g / uge"]]]
+];
 const PER100=[[["Rolled oats","Havregryn"],370,13,7,58,10],[["Skim milk 0.4%","Skummetmælk 0,4%"],36,3.5,0.4,4.8,0],[["Protein powder","Proteinpulver"],380,78,6,6,0],[["Blueberries","Blåbær"],57,0.7,0.3,12,2.4],[["Almonds","Mandler"],600,21,52,6,12],[["Apple","Æble"],52,0.3,0.2,12,2],[["Rye bread","Rugbrød"],210,6.5,2.5,37,8],[["Tuna in water","Tun i vand"],110,25,1,0,0],[["Cottage cheese 1.5%","Hytteost 1,5%"],72,12.5,1.5,2.5,0],[["Carrots","Gulerødder"],35,0.7,0.2,6.5,2.8],[["Skyr 0.2%","Skyr 0,2%"],61,11,0.2,4,0],[["Chicken breast raw","Kyllingebryst rå"],106,23.5,1.5,0,0],[["Oil","Olie"],884,0,100,0,0],[["Red lentils dry","Røde linser tørre"],340,24,1.5,50,11],[["Potatoes boiled","Kartofler kogte"],77,1.9,0.1,17,1.8]];
 const BASES=[[["Whole-wheat pasta 50 g dry","Fuldkornspasta 50 g tør"],175,6,1,33,4],[["Chickpeas 200 g drained","Kikærter 200 g drænet"],240,16,5,36,12],[["Red lentils 60 g dry","Røde linser 60 g tørre"],205,14,1,30,6.5],[["Boiled potatoes 200 g","Kogte kartofler 200 g"],155,4,0.5,34,3.5],[["Brown rice 50 g dry","Brune ris 50 g tørre"],175,4,1.5,37,2]];
 
@@ -203,6 +218,8 @@ const UI={
  seeSwaps:["See <b>Info → Lunch swaps</b> for alternatives.","Se <b>Info → Frokostalternativer</b> for andre muligheder."],
  basket:[(a,b)=>`${a} of ${b} in the basket`,(a,b)=>`${a} af ${b} i kurven`],
  priceNote:["Prices are approximate (REMA 1000, Nov 2026). Original total with potatoes + apples <b>≈ 300 kr</b>; blueberries and almonds add ~25–35 kr.","Priserne er cirka (REMA 1000, nov. 2026). Oprindelig total med kartofler + æbler <b>≈ 300 kr</b>; blåbær og mandler lægger ~25–35 kr oveni."],
+ byCat:["By category","Kategori"],byMeal:["By meal","Måltid"],alsoIn:["also for","også til"],
+ mealNote:["Amounts are what each meal uses in a week. Items used in several meals are ticked everywhere at once.","Mængderne er hvad hvert måltid bruger på en uge. Varer der bruges i flere måltider, bliver krydset af alle steder på én gang."],
  clear:["Clear all ticks","Fjern alle flueben"],
  swaps:["Lunch swaps","Frokostalternativer"],
  swap1:["<b>Tuna → 100 g chicken strips</b> (raw basis)","<b>Tun → 100 g kyllingestrimler</b> (rå vægt)"],
@@ -249,20 +266,29 @@ function renderPlan(){
 }
 
 function renderShop(){
-  const done=store.get('shop',{});
-  let count=0,checked=0,h='';
-  SHOP.forEach(([cat,its])=>{
-    h+=`<div class="sec">${tr(cat)}</div>`;
-    its.forEach(([id,n,q,pr])=>{
-      count++; if(done[id]) checked++;
-      h+=`<div class="item ${done[id]?'done':''}" onclick="tog('${id}')"><div class="box">${done[id]?'✓':''}</div><div class="nm">${tr(n)}${tr(q)?`<small>${tr(q)}</small>`:''}</div><div class="pr">${pr?'~'+pr+' kr':''}</div></div>`;
+  const done=store.get('shop',{}),view=store.get('shopView','cat');
+  const ITEMS={};SHOP.forEach(([cat,its])=>its.forEach(it=>ITEMS[it[0]]=it));
+  const row=(id,q,extra)=>{const [,n,,pr]=ITEMS[id];
+    return `<div class="item ${done[id]?'done':''}" onclick="tog('${id}')"><div class="box">${done[id]?'✓':''}</div><div class="nm">${tr(n)}${q?`<small>${q}${extra||''}</small>`:''}</div><div class="pr">${view==='cat'&&pr?'~'+pr+' kr':''}</div></div>`};
+  const ids=Object.keys(ITEMS),checked=ids.filter(id=>done[id]).length;
+  let h=`<div class="seg"><button class="${view==='cat'?'on':''}" onclick="setShopView('cat')">${u('byCat')}</button><button class="${view==='meal'?'on':''}" onclick="setShopView('meal')">${u('byMeal')}</button></div>`;
+  if(view==='cat'){
+    SHOP.forEach(([cat,its])=>{h+=`<div class="sec">${tr(cat)}</div>`+its.map(([id,,q])=>row(id,tr(q))).join('')});
+    h+=`<div class="card note" style="margin-top:18px">${u('priceNote')}</div>`;
+  }else{
+    MEALS.forEach((m,i)=>{
+      const its=MEAL_SHOP[i],got=its.filter(([id])=>done[id]).length;
+      h+=`<div class="card"><div class="shead"><div class="badge">${tr(m.short)}</div><div><div class="mtitle">${tr(m.name)}</div><div class="mmeta">${tr(m.key)}</div></div><div class="prog ${got===its.length?'all':''}">${got}/${its.length}</div></div>`+
+        its.map(([id,q])=>{const others=MEAL_SHOP.map((x,j)=>j!==i&&x.some(([y])=>y===id)?tr(MEALS[j].key).toLowerCase():null).filter(Boolean);
+          return row(id,tr(q),others.length?` · ${u('alsoIn')} ${others.join(', ')}`:'')}).join('')+`</div>`;
     });
-  });
-  h+=`<div class="card note" style="margin-top:18px">${u('priceNote')}</div>
-   <button class="btn" onclick="resetShop()">${u('clear')}</button>`;
+    h+=`<div class="card note" style="margin-top:14px">${u('mealNote')}</div>`;
+  }
+  h+=`<button class="btn" onclick="resetShop()">${u('clear')}</button>`;
   $('#shop').innerHTML=h;
-  if(cur==='shop') setSub(u('basket')(checked,count));
+  if(cur==='shop') setSub(u('basket')(checked,ids.length));
 }
+function setShopView(v){store.set('shopView',v);renderShop()}
 function tog(id){const d=store.get('shop',{});d[id]=!d[id];store.set('shop',d);renderShop()}
 function resetShop(){store.set('shop',{});renderShop()}
 
