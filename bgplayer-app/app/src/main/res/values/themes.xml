@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.BgPlayer" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#FF6E40</item>
+        <item name="colorOnPrimary">#1A0A00</item>
+        <item name="colorPrimaryContainer">#5C1F00</item>
+        <item name="colorOnPrimaryContainer">#FFDBCF</item>
+        <item name="android:colorBackground">#121212</item>
+        <item name="colorSurface">#121212</item>
+        <item name="colorSurfaceContainerHigh">#262321</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="RoundedThumb">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+</resources>
