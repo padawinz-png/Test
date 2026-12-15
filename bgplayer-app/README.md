@@ -8,10 +8,22 @@ Download `BackgroundPlayer.apk` from the root of this repository on your phone,
 open it, and allow installing from your browser/file app when Android asks.
 
 ## Use
-- **Search** at the top, then tap a video to play it now, or tap the list icon
-  to add it to the queue.
+- **Search** tab: search, then tap a video to play it now. The ⋮ menu on a video
+  has *Play next*, *Add to queue* and *Add to playlist…*.
 - **From the YouTube app:** tap *Share* on a video or playlist and choose
   *Background Player*. You can also paste a link into the search field.
+- **History** tab: every video you played, newest first. Remove one with ⋮, or
+  clear it all with ⋮ at the top.
+- **Playlists** tab: tap + to make one, or use *Add to playlist…* on any video.
+  In a playlist: tap a video to play the list from there, ▶ plays all, the
+  shuffle button shuffles; hold and drag to reorder, swipe sideways to remove.
+  *Queue → Save as playlist* keeps the current queue. Tap the title in the
+  mini player to add what's playing to a playlist.
+- **Continues where you stopped:** the app remembers how far you got in each
+  video (shown as "continue at 12:30" in lists) and starts from there next time.
+  Closing the app or restarting the phone keeps the queue: open the app (or press
+  play on your headphones) and it carries on from the same spot. Videos you
+  finished start from the beginning again.
 - Lock the phone: controls appear on the lock screen and in the notification
   shade. Headphone buttons and Bluetooth controls work too.
 - Playback pauses for phone calls and when headphones are unplugged.
@@ -30,7 +42,10 @@ killing it: open *Settings → Apps → Background Player → Battery* and choos
   foreground service that Android keeps alive in the background and that drives
   the lock-screen controls. Audio addresses are looked up just before each video
   plays, because YouTube's addresses expire after a few hours.
-- `MainActivity.kt` is the search screen, queue and mini player.
+- `Library.kt` keeps history, playlists, listening positions and the last queue
+  in `library.json` in the app's private storage. `PlaybackService` saves
+  progress every 5 seconds while playing, and when you pause or skip.
+- `MainActivity.kt` is the tabs, queue and mini player.
 
 ## When YouTube changes something
 YouTube changes its site regularly, which breaks extraction until NewPipeExtractor

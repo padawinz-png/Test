@@ -38,13 +38,30 @@ data class Track(
                 .setTitle(title)
                 .setArtist(artist)
                 .setArtworkUri(thumbnail?.let(Uri::parse))
-                .setExtras(Bundle().apply { putBoolean(EXTRA_LIVE, live) })
+                .setExtras(Bundle().apply {
+                    putBoolean(EXTRA_LIVE, live)
+                    putLong(EXTRA_DURATION, durationSec)
+                })
                 .build()
         )
         .build()
 
     companion object {
         const val EXTRA_LIVE = "live"
+        const val EXTRA_DURATION = "duration"
+
+        /** Reads back a track from a queued item (the opposite of [toMediaItem]). */
+        fun fromMediaItem(item: MediaItem): Track {
+            val meta = item.mediaMetadata
+            return Track(
+                id = item.mediaId,
+                title = meta.title?.toString().orEmpty(),
+                artist = meta.artist?.toString().orEmpty(),
+                durationSec = meta.extras?.getLong(EXTRA_DURATION) ?: 0L,
+                thumbnail = meta.artworkUri?.toString(),
+                live = meta.extras?.getBoolean(EXTRA_LIVE) == true,
+            )
+        }
     }
 }
 

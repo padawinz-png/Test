@@ -9,7 +9,11 @@ import android.os.Bundle
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.PopupMenu
 import android.widget.SeekBar
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
@@ -17,15 +21,18 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import com.google.android.material.tabs.TabLayout
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
 import com.padawinz.bgplayer.databinding.ActivityMainBinding
@@ -41,17 +48,35 @@ import java.io.IOException
 
 class MainActivity : AppCompatActivity() {
 
+    /** What the list in the middle shows. */
+    private sealed interface Screen {
+        data object Search : Screen
+        data object History : Screen
+        data object Playlists : Screen
+        data class PlaylistDetail(val id: String) : Screen
+    }
+
     private lateinit var b: ActivityMainBinding
-    private val adapter = TrackAdapter(onPlay = ::playNow, onAdd = ::addToQueue)
+    private val adapter = RowAdapter(onClick = ::onRowClick, onMore = ::onRowMore)
+    private var screen: Screen = Screen.Search
 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private val waitingForController = mutableListOf<(MediaController) -> Unit>()
 
     private var search: YouTube.SearchPage? = null
+    private val searchResults = mutableListOf<Track>()
+    private var searched = false
     private var loadingMore = false
+    private var dragging = false
     private var progressJob: Job? = null
     private var userSeeking = false
+
+    private val libraryChanged: () -> Unit = { if (!dragging && screen != Screen.Search) refresh() }
+
+    private val backToPlaylists = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = show(Screen.Playlists)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,41 +87,17 @@ class MainActivity : AppCompatActivity() {
             v.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
             WindowInsetsCompat.CONSUMED
         }
+        onBackPressedDispatcher.addCallback(this, backToPlaylists)
 
-        b.results.layoutManager = LinearLayoutManager(this)
-        b.results.adapter = adapter
-        b.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
-                val lm = rv.layoutManager as LinearLayoutManager
-                if (dy > 0 && lm.findLastVisibleItemPosition() >= adapter.itemCount - 5) loadMore()
-            }
-        })
+        setUpTabs()
+        setUpList()
+        setUpHeader()
+        setUpPlayer()
 
         b.searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
         }
         b.searchLayout.setEndIconOnClickListener { submit() }
-
-        b.playPause.setOnClickListener {
-            controller?.let { c ->
-                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
-                if (c.playbackState == Player.STATE_IDLE) c.prepare()
-                if (c.isPlaying) c.pause() else c.play()
-            }
-        }
-        b.next.setOnClickListener { controller?.seekToNextMediaItem() }
-        b.previous.setOnClickListener { controller?.seekToPrevious() }
-        b.queueButton.setOnClickListener { showQueue() }
-        b.seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) b.position.text = formatTime(progress.toLong()).ifEmpty { "0:00" }
-            }
-            override fun onStartTrackingTouch(bar: SeekBar) { userSeeking = true }
-            override fun onStopTrackingTouch(bar: SeekBar) {
-                userSeeking = false
-                controller?.seekTo(bar.progress.toLong())
-            }
-        })
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -104,6 +105,7 @@ class MainActivity : AppCompatActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
 
+        show(Screen.Search)
         if (savedInstanceState == null) handleIntent(intent)
     }
 
@@ -114,6 +116,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        Library.addListener(libraryChanged)
+        refresh()
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
         controllerFuture = future
@@ -134,12 +138,284 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onStop() {
+        Library.removeListener(libraryChanged)
         progressJob?.cancel()
         controller?.removeListener(playerListener)
         controllerFuture?.let(MediaController::releaseFuture)
         controller = null
         controllerFuture = null
         super.onStop()
+    }
+
+    // ---- Screens ----
+
+    private fun setUpTabs() {
+        listOf(R.string.tab_search, R.string.tab_history, R.string.tab_playlists).forEach {
+            b.tabs.addTab(b.tabs.newTab().setText(it))
+        }
+        b.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) = show(tabScreen(tab.position))
+            override fun onTabReselected(tab: TabLayout.Tab) = show(tabScreen(tab.position))
+            override fun onTabUnselected(tab: TabLayout.Tab) {}
+        })
+    }
+
+    private fun tabScreen(position: Int) = when (position) {
+        1 -> Screen.History
+        2 -> Screen.Playlists
+        else -> Screen.Search
+    }
+
+    private fun show(target: Screen) {
+        screen = target
+        val tab = when (target) {
+            Screen.Search -> 0
+            Screen.History -> 1
+            else -> 2
+        }
+        if (b.tabs.selectedTabPosition != tab) b.tabs.getTabAt(tab)?.select()
+
+        val detail = target is Screen.PlaylistDetail
+        backToPlaylists.isEnabled = detail
+        b.searchLayout.isVisible = target == Screen.Search
+        b.listHeader.isVisible = target != Screen.Search
+        b.headerBack.isVisible = detail
+        b.headerShuffle.isVisible = detail
+        b.headerPlay.isVisible = detail
+        b.headerNew.isVisible = target == Screen.Playlists
+        b.headerMore.isVisible = detail || target == Screen.History
+        refresh()
+        b.results.scrollToPosition(0)
+    }
+
+    /** Fills the list for the current screen from the search results or the library. */
+    private fun refresh() {
+        when (val s = screen) {
+            Screen.Search -> {
+                adapter.setRows(searchResults.map { trackRow(it) })
+                setEmpty(if (searched) getString(R.string.no_results) else getString(R.string.empty_hint))
+            }
+            Screen.History -> {
+                b.headerTitle.setText(R.string.tab_history)
+                adapter.setRows(Library.history().map { trackRow(it.track) })
+                setEmpty(getString(R.string.history_empty))
+            }
+            Screen.Playlists -> {
+                b.headerTitle.setText(R.string.tab_playlists)
+                adapter.setRows(Library.playlists().map { p ->
+                    Row(p.name, getString(R.string.videos_count, p.tracks.size), p.tracks.firstOrNull()?.thumbnail, playlist = p)
+                })
+                setEmpty(getString(R.string.playlists_empty))
+            }
+            is Screen.PlaylistDetail -> {
+                val playlist = Library.playlist(s.id) ?: return show(Screen.Playlists)
+                b.headerTitle.text = playlist.name
+                adapter.setRows(playlist.tracks.map { trackRow(it) })
+                setEmpty(getString(R.string.playlist_empty))
+            }
+        }
+    }
+
+    private fun setEmpty(text: String) {
+        b.empty.text = text
+        b.empty.isVisible = adapter.itemCount == 0
+    }
+
+    private fun trackRow(track: Track): Row {
+        val resume = Library.resumePosition(track.id)
+        val parts = listOfNotNull(
+            track.artist.ifEmpty { null },
+            if (track.live) getString(R.string.live) else formatTime(track.durationSec * 1000).ifEmpty { null },
+            if (resume > 0) getString(R.string.resume_at, formatTime(resume)) else null,
+        )
+        return Row(track.title, parts.joinToString("  ·  "), track.thumbnail, track = track)
+    }
+
+    private fun onRowClick(position: Int, row: Row) {
+        val playlist = row.playlist
+        val track = row.track
+        when {
+            playlist != null -> show(Screen.PlaylistDetail(playlist.id))
+            track != null && screen is Screen.PlaylistDetail ->
+                playAll(adapter.rows.mapNotNull { it.track }, position)
+            track != null -> playNow(track)
+        }
+    }
+
+    private fun onRowMore(position: Int, row: Row, anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        val playlist = row.playlist
+        val track = row.track
+        if (playlist != null) {
+            menu.menu.add(R.string.play_all).setOnMenuItemClickListener { playAll(playlist.tracks); true }
+            menu.menu.add(R.string.shuffle).setOnMenuItemClickListener { playAll(playlist.tracks, shuffle = true); true }
+            menu.menu.add(R.string.rename).setOnMenuItemClickListener { renamePlaylist(playlist); true }
+            menu.menu.add(R.string.delete).setOnMenuItemClickListener { deletePlaylist(playlist); true }
+        } else if (track != null) {
+            menu.menu.add(R.string.play_next).setOnMenuItemClickListener { playNext(track); true }
+            menu.menu.add(R.string.add_to_queue).setOnMenuItemClickListener { addToQueue(track); true }
+            menu.menu.add(R.string.add_to_playlist).setOnMenuItemClickListener { choosePlaylist(listOf(track)); true }
+            when (val s = screen) {
+                Screen.History -> menu.menu.add(R.string.remove_from_history).setOnMenuItemClickListener {
+                    Library.removeFromHistory(track.id); true
+                }
+                is Screen.PlaylistDetail -> menu.menu.add(R.string.remove_from_playlist).setOnMenuItemClickListener {
+                    removeFromPlaylist(s.id, position); true
+                }
+                else -> {}
+            }
+        }
+        menu.show()
+    }
+
+    private fun setUpList() {
+        b.results.layoutManager = LinearLayoutManager(this)
+        b.results.adapter = adapter
+        b.results.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(rv: RecyclerView, dx: Int, dy: Int) {
+                val lm = rv.layoutManager as LinearLayoutManager
+                if (screen == Screen.Search && dy > 0 && lm.findLastVisibleItemPosition() >= adapter.itemCount - 5) {
+                    loadMore()
+                }
+            }
+        })
+
+        // In a playlist: hold and drag to reorder, swipe sideways to remove.
+        ItemTouchHelper(object : ItemTouchHelper.Callback() {
+            override fun getMovementFlags(rv: RecyclerView, holder: RecyclerView.ViewHolder) =
+                if (screen is Screen.PlaylistDetail) {
+                    makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, ItemTouchHelper.START or ItemTouchHelper.END)
+                } else 0
+
+            override fun onMove(rv: RecyclerView, from: RecyclerView.ViewHolder, to: RecyclerView.ViewHolder): Boolean {
+                dragging = true
+                adapter.move(from.bindingAdapterPosition, to.bindingAdapterPosition)
+                return true
+            }
+
+            override fun clearView(rv: RecyclerView, holder: RecyclerView.ViewHolder) {
+                super.clearView(rv, holder)
+                val s = screen
+                if (dragging && s is Screen.PlaylistDetail) {
+                    dragging = false
+                    Library.setPlaylistTracks(s.id, adapter.rows.mapNotNull { it.track })
+                }
+                dragging = false
+            }
+
+            override fun onSwiped(holder: RecyclerView.ViewHolder, direction: Int) {
+                val s = screen as? Screen.PlaylistDetail ?: return
+                removeFromPlaylist(s.id, holder.bindingAdapterPosition)
+            }
+        }).attachToRecyclerView(b.results)
+    }
+
+    private fun setUpHeader() {
+        b.headerBack.setOnClickListener { show(Screen.Playlists) }
+        b.headerNew.setOnClickListener {
+            askName(R.string.new_playlist, "", R.string.create) { name ->
+                show(Screen.PlaylistDetail(Library.createPlaylist(name).id))
+            }
+        }
+        b.headerPlay.setOnClickListener { currentPlaylist()?.let { playAll(it.tracks) } }
+        b.headerShuffle.setOnClickListener { currentPlaylist()?.let { playAll(it.tracks, shuffle = true) } }
+        b.headerMore.setOnClickListener { anchor ->
+            val menu = PopupMenu(this, anchor)
+            val playlist = currentPlaylist()
+            if (playlist != null) {
+                menu.menu.add(R.string.rename).setOnMenuItemClickListener { renamePlaylist(playlist); true }
+                menu.menu.add(R.string.delete).setOnMenuItemClickListener { deletePlaylist(playlist); true }
+            } else {
+                menu.menu.add(R.string.clear_history).setOnMenuItemClickListener {
+                    MaterialAlertDialogBuilder(this)
+                        .setMessage(R.string.clear_history_confirm)
+                        .setPositiveButton(R.string.clear_history) { _, _ -> Library.clearHistory() }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                    true
+                }
+            }
+            menu.show()
+        }
+    }
+
+    private fun currentPlaylist(): Playlist? = (screen as? Screen.PlaylistDetail)?.let { Library.playlist(it.id) }
+
+    // ---- Playlists ----
+
+    /** Lets the user pick a playlist (or make a new one) for [tracks]. */
+    private fun choosePlaylist(tracks: List<Track>) {
+        val playlists = Library.playlists()
+        val names = (playlists.map { it.name } + getString(R.string.new_playlist_item)).toTypedArray()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.add_to_playlist)
+            .setItems(names) { _, i ->
+                if (i == playlists.size) {
+                    askName(R.string.new_playlist, "", R.string.create) { name ->
+                        Library.createPlaylist(name, tracks)
+                        snack(getString(R.string.added_to_playlist, name))
+                    }
+                } else {
+                    val p = playlists[i]
+                    val added = Library.addToPlaylist(p.id, tracks)
+                    snack(getString(if (added > 0) R.string.added_to_playlist else R.string.already_in_playlist, p.name))
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun removeFromPlaylist(playlistId: String, position: Int) {
+        val playlist = Library.playlist(playlistId) ?: return
+        val track = playlist.tracks.getOrNull(position) ?: return refresh()
+        Library.setPlaylistTracks(playlistId, playlist.tracks.filterIndexed { i, _ -> i != position })
+        Snackbar.make(b.root, getString(R.string.removed, track.title), Snackbar.LENGTH_LONG)
+            .setAnchorView(if (b.player.isVisible) b.player else null)
+            .setAction(R.string.undo) {
+                Library.playlist(playlistId)?.let { now ->
+                    val restored = now.tracks.toMutableList()
+                    restored.add(position.coerceAtMost(restored.size), track)
+                    Library.setPlaylistTracks(playlistId, restored)
+                }
+            }
+            .show()
+    }
+
+    private fun renamePlaylist(playlist: Playlist) =
+        askName(R.string.rename, playlist.name, R.string.save) { Library.renamePlaylist(playlist.id, it) }
+
+    private fun deletePlaylist(playlist: Playlist) {
+        MaterialAlertDialogBuilder(this)
+            .setMessage(getString(R.string.delete_playlist_confirm, playlist.name))
+            .setPositiveButton(R.string.delete) { _, _ ->
+                Library.deletePlaylist(playlist.id)
+                if (screen is Screen.PlaylistDetail) show(Screen.Playlists)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun askName(title: Int, current: String, confirm: Int, onName: (String) -> Unit) {
+        val input = EditText(this).apply {
+            setText(current)
+            setSelection(current.length)
+            hint = getString(R.string.playlist_name)
+            isSingleLine = true
+        }
+        val box = FrameLayout(this).apply {
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, 0)
+            addView(input)
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(title)
+            .setView(box)
+            .setPositiveButton(confirm) { _, _ ->
+                input.text.toString().trim().takeIf { it.isNotEmpty() }?.let(onName)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+        input.requestFocus()
     }
 
     // ---- Search and links ----
@@ -156,10 +432,10 @@ class MainActivity : AppCompatActivity() {
     private fun runSearch(text: String) = load {
         val page = withContext(Dispatchers.IO) { YouTube.search(text) }
         search = page
-        adapter.setTracks(page.tracks)
-        b.results.scrollToPosition(0)
-        b.empty.isVisible = page.tracks.isEmpty()
-        b.empty.setText(R.string.no_results)
+        searched = true
+        searchResults.clear()
+        searchResults += page.tracks
+        show(Screen.Search)
     }
 
     private fun loadMore() {
@@ -172,7 +448,8 @@ class MainActivity : AppCompatActivity() {
                 val page = withContext(Dispatchers.IO) { YouTube.moreResults(current.query, next) }
                 if (search === current) {
                     search = page
-                    adapter.addTracks(page.tracks)
+                    searchResults += page.tracks
+                    if (screen == Screen.Search) adapter.addRows(page.tracks.map { trackRow(it) })
                 }
             } catch (e: Exception) {
                 // Not worth interrupting the user for; scrolling again retries.
@@ -189,6 +466,7 @@ class MainActivity : AppCompatActivity() {
             else -> null
         } ?: return
         val url = Regex("https?://\\S+").find(text)?.value ?: return
+        show(Screen.Search)
         b.searchInput.setText(url)
         openLink(url)
     }
@@ -200,9 +478,10 @@ class MainActivity : AppCompatActivity() {
                 val (name, tracks) = withContext(Dispatchers.IO) { YouTube.playlist(url) }
                 if (tracks.isEmpty()) throw IOException(getString(R.string.empty_playlist))
                 playAll(tracks)
-                adapter.setTracks(tracks)
+                searchResults.clear()
+                searchResults += tracks
                 search = null
-                b.empty.isVisible = false
+                show(Screen.Search)
                 snack(getString(R.string.playing_playlist, name, tracks.size))
             }
             else -> snack(getString(R.string.not_a_video))
@@ -231,7 +510,10 @@ class MainActivity : AppCompatActivity() {
         controller?.let(action) ?: waitingForController.add(action)
     }
 
-    /** Plays [track] right away; whatever was queued after the current video stays queued. */
+    /**
+     * Plays [track] right away, continuing where it was left last time;
+     * whatever was queued after the current video stays queued.
+     */
     private fun playNow(track: Track) = withController { c ->
         val item = track.toMediaItem()
         if (c.mediaItemCount == 0) {
@@ -245,6 +527,12 @@ class MainActivity : AppCompatActivity() {
         c.play()
     }
 
+    private fun playNext(track: Track) = withController { c ->
+        if (c.mediaItemCount == 0) return@withController playNow(track)
+        c.addMediaItem(c.currentMediaItemIndex + 1, track.toMediaItem())
+        snack(getString(R.string.playing_next, track.title))
+    }
+
     private fun addToQueue(track: Track) = withController { c ->
         val wasEmpty = c.mediaItemCount == 0
         c.addMediaItem(track.toMediaItem())
@@ -256,8 +544,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun playAll(tracks: List<Track>) = withController { c ->
-        c.setMediaItems(tracks.map(Track::toMediaItem))
+    private fun playAll(tracks: List<Track>, start: Int = 0, shuffle: Boolean = false) = withController { c ->
+        if (tracks.isEmpty()) return@withController
+        val first = if (shuffle) tracks.indices.random() else start.coerceIn(tracks.indices)
+        c.shuffleModeEnabled = shuffle
+        c.setMediaItems(tracks.map(Track::toMediaItem), first, C.TIME_UNSET)
         c.prepare()
         c.play()
     }
@@ -281,11 +572,47 @@ class MainActivity : AppCompatActivity() {
                 c.play()
             }
             .setNeutralButton(R.string.clear_queue) { _, _ -> c.clearMediaItems() }
+            .setNegativeButton(R.string.save_queue) { _, _ ->
+                val tracks = List(c.mediaItemCount) { Track.fromMediaItem(c.getMediaItemAt(it)) }
+                choosePlaylist(tracks)
+            }
             .setPositiveButton(R.string.close, null)
             .show()
     }
 
     // ---- Mini player ----
+
+    private fun setUpPlayer() {
+        b.playPause.setOnClickListener {
+            controller?.let { c ->
+                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+                if (c.playbackState == Player.STATE_IDLE) c.prepare()
+                if (c.isPlaying) c.pause() else c.play()
+            }
+        }
+        b.next.setOnClickListener { controller?.seekToNextMediaItem() }
+        b.previous.setOnClickListener { controller?.seekToPrevious() }
+        b.queueButton.setOnClickListener { showQueue() }
+        b.playerInfo.setOnClickListener { anchor ->
+            val item = controller?.currentMediaItem ?: return@setOnClickListener
+            val menu = PopupMenu(this, anchor)
+            menu.menu.add(R.string.add_to_playlist).setOnMenuItemClickListener {
+                choosePlaylist(listOf(Track.fromMediaItem(item))); true
+            }
+            menu.menu.add(R.string.show_queue).setOnMenuItemClickListener { showQueue(); true }
+            menu.show()
+        }
+        b.seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) b.position.text = formatTime(progress.toLong()).ifEmpty { "0:00" }
+            }
+            override fun onStartTrackingTouch(bar: SeekBar) { userSeeking = true }
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                userSeeking = false
+                controller?.seekTo(bar.progress.toLong())
+            }
+        })
+    }
 
     private val playerListener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = updatePlayer()
@@ -317,13 +644,19 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateProgress() {
         val c = controller ?: return
-        if (c.currentMediaItem == null || userSeeking) return
-        val duration = c.duration
-        val live = c.isCurrentMediaItemLive || duration <= 0
-        b.seek.isEnabled = !live
-        b.seek.max = if (live) 1 else duration.toInt()
-        b.seek.progress = if (live) 0 else c.currentPosition.toInt()
-        b.seek.secondaryProgress = if (live) 0 else c.bufferedPosition.toInt()
+        val item = c.currentMediaItem ?: return
+        if (userSeeking) return
+        // Before the audio has loaded (e.g. right after the app reopens) the length is
+        // unknown; use the one from search so the bar shows where playback will continue.
+        val duration = c.duration.takeIf { it > 0 }
+            ?: (Track.fromMediaItem(item).durationSec * 1000).takeIf { it > 0 }
+            ?: 0L
+        val live = c.isCurrentMediaItemLive || item.mediaMetadata.extras?.getBoolean(Track.EXTRA_LIVE) == true
+        val known = !live && duration > 0
+        b.seek.isEnabled = known
+        b.seek.max = if (known) duration.toInt() else 1
+        b.seek.progress = if (known) c.currentPosition.toInt() else 0
+        b.seek.secondaryProgress = if (known) c.bufferedPosition.toInt() else 0
         b.position.text = formatTime(c.currentPosition).ifEmpty { "0:00" }
         b.duration.text = if (live) getString(R.string.live) else formatTime(duration)
     }
