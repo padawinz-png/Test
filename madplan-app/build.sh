@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds Madplan.apk without Gradle. Needs ANDROID_HOME with platforms;android-34 and build-tools;34.0.0.
+# Builds Madplan.apk without Gradle. Needs ANDROID_HOME with platforms;android-34 and build-tools;35.0.0.
 set -e
 cd "$(dirname "$0")"
-SDK=${ANDROID_HOME:-/opt/android-sdk}; BT=$SDK/build-tools/34.0.0; JAR=$SDK/platforms/android-34/android.jar
+SDK=${ANDROID_HOME:-/opt/android-sdk}; BT=$SDK/build-tools/35.0.0; JAR=$SDK/platforms/android-34/android.jar
 rm -rf build && mkdir -p build/gen build/classes build/dex
 $BT/aapt2 compile --dir res -o build/res.zip
 $BT/aapt2 link -o build/base.apk -I $JAR --manifest AndroidManifest.xml -A assets --java build/gen build/res.zip

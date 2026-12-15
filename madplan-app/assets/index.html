@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Madplan</title>
+<!-- Bump content-version on every change so installed apps pick it up.
+     min-app-version = lowest APK versionCode this page works with. -->
+<meta name="content-version" content="1">
+<meta name="min-app-version" content="4">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 :root{--r:14px}
@@ -118,6 +122,8 @@ th{font-size:11px;color:var(--muted);font-weight:600;text-transform:uppercase}
 .tag.ok{background:#d8f1df;color:#1d6b3a}.tag.lo{background:#fff0c7;color:#8a6100}.tag.bad{background:#ffdcdc;color:#a12b2b}
 body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3218;color:#ffd27a}body.t2 .tag.bad{background:#3e1f1f;color:#ff9a9a}
 
+#upd{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 14px);background:var(--accent);color:var(--accentText);border-radius:14px;padding:14px 16px;font-weight:600;font-size:14px;display:none;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.4);z-index:30}
+#upd.on{display:flex}#upd span{flex:1}#upd b{background:rgba(0,0,0,.15);padding:6px 12px;border-radius:999px;font-size:13px}
 #sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;z-index:20}
 #sheet.on{display:flex}
 #sheet .pan{background:#fff;color:#222;width:100%;border-radius:20px 20px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);font-family:Roboto,system-ui,sans-serif}
@@ -145,6 +151,8 @@ body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3
   <section class="page" id="info"></section>
 </main>
 
+
+<div id="upd" onclick="updTap()"><span id="updTxt"></span><b id="updBtn"></b></div>
 
 <script>
 // Every text is [English, Danish]
@@ -209,6 +217,8 @@ const UI={
          "Calcium (~850 mg inkl. mælk, anb. 950) · jern (linser giver ~3 mg) · folat (linser giver ~180 µg) · vitamin C (~40 mg, anb. 95) · jod (~90 µg, anb. 150) · vitamin D (~2,4 µg, anb. 10 – tilskud)"],
  microNote:["Estimated for the original plan version.","Estimeret for den oprindelige version af planen."],
  per100:["Values per 100 g","Værdier pr. 100 g"],
+ updReady:["A new version is ready","En ny version er klar"],updReload:["Update","Opdatér"],
+ updApk:["New app version – download it","Ny app-version – hent den"],updGet:["Download","Hent"],
  source:["Values are estimates from standard Danish nutrient data.","Værdierne er estimater fra standard danske næringsdata."]
 };
 
@@ -288,8 +298,15 @@ function setLang(l){
   document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
   document.querySelectorAll('nav button').forEach(b=>b.textContent=u({plan:'tabPlan',shop:'tabShop',info:'tabInfo'}[b.dataset.p]));
   renderPlan();renderShop();renderInfo();show(cur);
+  if(updKind)updShow(updKind);
 }
 document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+
+let updKind=null;
+function updShow(k){updKind=k;$('#updTxt').textContent=u(k==='apk'?'updApk':'updReady');$('#updBtn').textContent=u(k==='apk'?'updGet':'updReload');$('#upd').classList.add('on')}
+window.onUpdateReady=()=>updShow('page');
+window.onApkUpdate=()=>updShow('apk');
+function updTap(){const k=updKind;updKind=null;$('#upd').classList.remove('on');if(!window.Android)return;k==='apk'?Android.openApkDownload():Android.reload()}
 
 document.body.className='t2';
 cur=store.get('tab','plan');
