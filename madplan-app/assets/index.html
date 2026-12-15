@@ -21,6 +21,9 @@ body.t4 header h1{font-weight:800}
 header .sub{color:var(--hdrSub);font-size:13px;margin-top:3px}
 body.t3 header .sub{text-transform:uppercase;letter-spacing:.12em;font-size:11px;margin-top:6px}
 body.t3 header{border-bottom:1px solid var(--line)}
+.lang{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 24px);display:flex;background:#1f1f24;border-radius:999px;padding:3px}
+.lang button{border:0;background:none;color:#8d8d98;font:700 12px var(--font);padding:6px 11px;border-radius:999px;letter-spacing:.04em}
+.lang button.on{background:var(--accent);color:var(--accentText)}
 .themeBtn{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 22px);border:0;background:rgba(127,127,127,.18);color:inherit;border-radius:999px;padding:7px 12px;font:600 13px var(--font)}
 
 nav{display:flex;position:sticky;top:0;z-index:5;background:var(--hdrBg)}
@@ -128,12 +131,13 @@ body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3
 <body class="t2">
 <header>
   <h1 id="title">Madplan</h1>
-  <div class="sub" id="subtitle">~1500 kcal · high protein · REMA 1000</div>
+  <div class="sub" id="subtitle"></div>
+  <div class="lang"><button data-l="da">DA</button><button data-l="en">EN</button></div>
 </header>
 <nav>
-  <button data-p="plan" class="on">Meal plan</button>
-  <button data-p="shop">Shopping</button>
-  <button data-p="info">Info</button>
+  <button data-p="plan" class="on"></button>
+  <button data-p="shop"></button>
+  <button data-p="info"></button>
 </nav>
 <main>
   <section class="page on" id="plan"></section>
@@ -143,120 +147,153 @@ body.t2 .tag.ok{background:#1f3a29;color:#7fe0a2}body.t2 .tag.lo{background:#3d3
 
 
 <script>
+// Every text is [English, Danish]
 const MEALS=[
- {key:"Breakfast",short:"Bkfst",name:"Protein oatmeal",items:[
-  ["Rolled oats","40 g",148,5.2,2.8,23.2,4.0],
-  ["Skim milk 0.4%","250 ml",90,8.8,1.0,12.0,0],
-  ["Protein powder","20 g",76,15.6,1.2,1.2,0],
-  ["Blueberries","50 g",29,0.4,0.2,6.0,1.2],
-  ["Almonds","10 g",60,2.1,5.2,0.6,1.2],
-  ["Cinnamon","pinch",null]],tot:[403,32.1,10.4,43.0,6.4]},
- {key:"Lunch",short:"Lunch",name:"Rye bread sandwiches",items:[
-  ["Whole-grain rye bread","2 slices (100 g)",210,6.5,2.5,37.0,8.0],
-  ["Tuna in water","1 can (100 g drained)",110,25.0,1.0,0,0],
-  ["Cottage cheese 1.5%","50 g",36,6.2,0.8,1.2,0],
-  ["Carrots (sticks)","100 g",35,0.7,0.2,6.5,2.8]],tot:[391,38.5,4.5,44.8,10.8],swaps:true},
- {key:"Snack",short:"Snack",name:"Skyr with apple",items:[
-  ["Skyr 0.2%","200 g",122,22.0,0.4,8.0,0],
-  ["Apple ½","75 g",39,0.2,0.1,9.0,1.5],
-  ["Cinnamon","pinch",null]],tot:[161,22.2,0.6,17.0,1.5]},
- {key:"Dinner",short:"Dinner",name:"Chicken, roasted carrots, red lentils",items:[
-  ["Chicken breast (raw)","150 g",159,35.2,2.2,0,0],
-  ["Oil","2 tsp (9 g)",80,0,9.0,0,0],
-  ["Carrots (oven-roasted)","250 g",88,1.8,0.5,16.2,7.0],
-  ["Red lentils","40 g dry (~100 g cooked)",136,9.6,0.6,20.0,4.4],
-  ["Cottage cheese (dip)","30 g",22,3.8,0.5,0.8,0]],tot:[484,50.3,12.8,37.0,11.4]}
+ {key:["Breakfast","Morgenmad"],short:["Bkfst","Morgen"],name:["Protein oatmeal","Proteingrød"],items:[
+  [["Rolled oats","Havregryn"],["40 g","40 g"],148,5.2,2.8,23.2,4.0],
+  [["Skim milk 0.4%","Skummetmælk 0,4%"],["250 ml","250 ml"],90,8.8,1.0,12.0,0],
+  [["Protein powder","Proteinpulver"],["20 g","20 g"],76,15.6,1.2,1.2,0],
+  [["Blueberries","Blåbær"],["50 g","50 g"],29,0.4,0.2,6.0,1.2],
+  [["Almonds","Mandler"],["10 g","10 g"],60,2.1,5.2,0.6,1.2],
+  [["Cinnamon","Kanel"],["pinch","et drys"],null]],tot:[403,32.1,10.4,43.0,6.4]},
+ {key:["Lunch","Frokost"],short:["Lunch","Frokost"],name:["Rye bread sandwiches","Rugbrødsmadder"],items:[
+  [["Whole-grain rye bread","Fuldkornsrugbrød"],["2 slices (100 g)","2 skiver (100 g)"],210,6.5,2.5,37.0,8.0],
+  [["Tuna in water","Tun i vand"],["1 can (100 g drained)","1 dåse (100 g drænet)"],110,25.0,1.0,0,0],
+  [["Cottage cheese 1.5%","Hytteost 1,5%"],["50 g","50 g"],36,6.2,0.8,1.2,0],
+  [["Carrots (sticks)","Gulerødder (stave)"],["100 g","100 g"],35,0.7,0.2,6.5,2.8]],tot:[391,38.5,4.5,44.8,10.8],swaps:true},
+ {key:["Snack","Mellemmåltid"],short:["Snack","Snack"],name:["Skyr with apple","Skyr med æble"],items:[
+  [["Skyr 0.2%","Skyr 0,2%"],["200 g","200 g"],122,22.0,0.4,8.0,0],
+  [["Apple ½","½ æble"],["75 g","75 g"],39,0.2,0.1,9.0,1.5],
+  [["Cinnamon","Kanel"],["pinch","et drys"],null]],tot:[161,22.2,0.6,17.0,1.5]},
+ {key:["Dinner","Aftensmad"],short:["Dinner","Aften"],name:["Chicken, roasted carrots, red lentils","Kylling, ovnbagte gulerødder, røde linser"],items:[
+  [["Chicken breast (raw)","Kyllingebryst (rå)"],["150 g","150 g"],159,35.2,2.2,0,0],
+  [["Oil","Olie"],["2 tsp (9 g)","2 tsk (9 g)"],80,0,9.0,0,0],
+  [["Carrots (oven-roasted)","Gulerødder (ovnbagte)"],["250 g","250 g"],88,1.8,0.5,16.2,7.0],
+  [["Red lentils","Røde linser"],["40 g dry (~100 g cooked)","40 g tørre (~100 g kogte)"],136,9.6,0.6,20.0,4.4],
+  [["Cottage cheese (dip)","Hytteost (dip)"],["30 g","30 g"],22,3.8,0.5,0.8,0]],tot:[484,50.3,12.8,37.0,11.4]}
 ];
 const DAY={kcal:1440,p:143,f:28,c:142,fib:30,split:[40,39,18]};
 const SHOP=[
- ["Dairy",[["skyr","Skyr 0.2%","1.4 kg",35],["cottage","Cottage cheese 1.5%","~650 g",24],["milk","Skim milk 0.4%","~1.75 L",null]]],
- ["Meat & fish",[["chicken","Chicken breast","1.1 kg",84],["tuna","Tuna in water","7 cans (140 g)",70]]],
- ["Bread & dry goods",[["rye","Whole-grain rye bread","2 loaves",12],["oats","Rolled oats","1 kg",8],["lentils","Red lentils","500 g (need ~280 g)",null],["almonds","Almonds","~70 g",null],["protein","Protein powder","~140 g / week",null]]],
- ["Fruit & veg",[["carrots","Carrots","3 kg",36],["blue","Blueberries (frozen)","~350 g",null],["apples","Apples","4 (½ per day)",null]]],
- ["Pantry",[["oil","Cooking oil","~65 ml / week",null],["cinnamon","Cinnamon","",null]]]
+ [["Dairy","Mejeri"],[["skyr",["Skyr 0.2%","Skyr 0,2%"],["1.4 kg","1,4 kg"],35],["cottage",["Cottage cheese 1.5%","Hytteost 1,5%"],["~650 g","~650 g"],24],["milk",["Skim milk 0.4%","Skummetmælk 0,4%"],["~1.75 L","~1,75 L"],null]]],
+ [["Meat & fish","Kød & fisk"],[["chicken",["Chicken breast","Kyllingebryst"],["1.1 kg","1,1 kg"],84],["tuna",["Tuna in water","Tun i vand"],["7 cans (140 g)","7 dåser (140 g)"],70]]],
+ [["Bread & dry goods","Brød & tørvarer"],[["rye",["Whole-grain rye bread","Fuldkornsrugbrød"],["2 loaves","2 brød"],12],["oats",["Rolled oats","Havregryn"],["1 kg","1 kg"],8],["lentils",["Red lentils","Røde linser"],["500 g (need ~280 g)","500 g (brug for ~280 g)"],null],["almonds",["Almonds","Mandler"],["~70 g","~70 g"],null],["protein",["Protein powder","Proteinpulver"],["~140 g / week","~140 g / uge"],null]]],
+ [["Fruit & veg","Frugt & grønt"],[["carrots",["Carrots","Gulerødder"],["3 kg","3 kg"],36],["blue",["Blueberries (frozen)","Blåbær (frost)"],["~350 g","~350 g"],null],["apples",["Apples","Æbler"],["4 (½ per day)","4 (½ om dagen)"],null]]],
+ [["Pantry","Basisvarer"],[["oil",["Cooking oil","Madolie"],["~65 ml / week","~65 ml / uge"],null],["cinnamon",["Cinnamon","Kanel"],["",""],null]]]
 ];
-const PER100=[["Rolled oats",370,13,7,58,10],["Skim milk 0.4%",36,3.5,0.4,4.8,0],["Protein powder",380,78,6,6,0],["Blueberries",57,0.7,0.3,12,2.4],["Almonds",600,21,52,6,12],["Apple",52,0.3,0.2,12,2],["Rye bread",210,6.5,2.5,37,8],["Tuna in water",110,25,1,0,0],["Cottage cheese 1.5%",72,12.5,1.5,2.5,0],["Carrots",35,0.7,0.2,6.5,2.8],["Skyr 0.2%",61,11,0.2,4,0],["Chicken breast raw",106,23.5,1.5,0,0],["Oil",884,0,100,0,0],["Red lentils dry",340,24,1.5,50,11],["Potatoes boiled",77,1.9,0.1,17,1.8]];
-const THEMES=[["t1","Light & fresh","Green, clean cards","#2e7d4f"],["t2","Dark mode","Dark with orange accents","linear-gradient(135deg,#131316 55%,#ff9f43 55%)"],["t3","Nordic minimal","Cream paper, serif headings","linear-gradient(135deg,#faf7f1 55%,#a0583c 55%)"],["t4","Colourful & playful","Pastel colours, rounded","linear-gradient(135deg,#ffe1e6 33%,#d9f5df 33% 66%,#5b3cc4 66%)"]];
+const PER100=[[["Rolled oats","Havregryn"],370,13,7,58,10],[["Skim milk 0.4%","Skummetmælk 0,4%"],36,3.5,0.4,4.8,0],[["Protein powder","Proteinpulver"],380,78,6,6,0],[["Blueberries","Blåbær"],57,0.7,0.3,12,2.4],[["Almonds","Mandler"],600,21,52,6,12],[["Apple","Æble"],52,0.3,0.2,12,2],[["Rye bread","Rugbrød"],210,6.5,2.5,37,8],[["Tuna in water","Tun i vand"],110,25,1,0,0],[["Cottage cheese 1.5%","Hytteost 1,5%"],72,12.5,1.5,2.5,0],[["Carrots","Gulerødder"],35,0.7,0.2,6.5,2.8],[["Skyr 0.2%","Skyr 0,2%"],61,11,0.2,4,0],[["Chicken breast raw","Kyllingebryst rå"],106,23.5,1.5,0,0],[["Oil","Olie"],884,0,100,0,0],[["Red lentils dry","Røde linser tørre"],340,24,1.5,50,11],[["Potatoes boiled","Kartofler kogte"],77,1.9,0.1,17,1.8]];
+const BASES=[[["Whole-wheat pasta 50 g dry","Fuldkornspasta 50 g tør"],175,6,1,33,4],[["Chickpeas 200 g drained","Kikærter 200 g drænet"],240,16,5,36,12],[["Red lentils 60 g dry","Røde linser 60 g tørre"],205,14,1,30,6.5],[["Boiled potatoes 200 g","Kogte kartofler 200 g"],155,4,0.5,34,3.5],[["Brown rice 50 g dry","Brune ris 50 g tørre"],175,4,1.5,37,2]];
+
+// UI texts
+const UI={
+ tabPlan:["Meal plan","Madplan"],tabShop:["Shopping","Indkøb"],tabInfo:["Info","Info"],
+ tPlan:["Meal plan","Madplan"],tShop:["Shopping list","Indkøbsliste"],tInfo:["Info","Info"],
+ subPlan:["~1500 kcal · high protein · REMA 1000","~1500 kcal · højt protein · REMA 1000"],
+ subInfo:["Swaps, nutrients & reference values","Alternativer, næringsstoffer & referenceværdier"],
+ daily:["Daily total","Dagens total"],protein:["Protein","Protein"],carbs:["Carbs","Kulhydrat"],fat:["Fat","Fedt"],fiber:["Fiber","Fibre"],
+ P:["P","P"],F:["F","F"],C:["C","K"],Fib:["Fib","Fib"],
+ gProtein:["g protein","g protein"],
+ seeSwaps:["See <b>Info → Lunch swaps</b> for alternatives.","Se <b>Info → Frokostalternativer</b> for andre muligheder."],
+ basket:[(a,b)=>`${a} of ${b} in the basket`,(a,b)=>`${a} af ${b} i kurven`],
+ priceNote:["Prices are approximate (REMA 1000, Nov 2026). Original total with potatoes + apples <b>≈ 300 kr</b>; blueberries and almonds add ~25–35 kr.","Priserne er cirka (REMA 1000, nov. 2026). Oprindelig total med kartofler + æbler <b>≈ 300 kr</b>; blåbær og mandler lægger ~25–35 kr oveni."],
+ clear:["Clear all ticks","Fjern alle flueben"],
+ swaps:["Lunch swaps","Frokostalternativer"],
+ swap1:["<b>Tuna → 100 g chicken strips</b> (raw basis)","<b>Tun → 100 g kyllingestrimler</b> (rå vægt)"],
+ lunchBecomes:["Lunch becomes","Frokosten bliver"],dayBecomes:["Day becomes","Dagen bliver"],
+ swap2:["<b>Rye bread → chicken salad base</b> (replaces 2 slices rye)","<b>Rugbrød → base til kyllingesalat</b> (erstatter 2 skiver rugbrød)"],
+ base:["Base","Base"],food:["Food","Fødevare"],
+ micro:["Micronutrients","Mikronæringsstoffer"],
+ ok:["Adequate","Tilstrækkeligt"],lo:["Slightly low","Lidt lavt"],bad:["Low","Lavt"],
+ okTxt:["Vit A, B6, B12, niacin, magnesium, potassium, selenium, sodium (~4 g salt)","Vit. A, B6, B12, niacin, magnesium, kalium, selen, natrium (~4 g salt)"],
+ loTxt:["B1, B2, zinc, vitamin E (almonds help E + Mg)","B1, B2, zink, vitamin E (mandler hjælper på E + Mg)"],
+ badTxt:["Calcium (~850 mg incl. milk, rec. 950) · iron (lentils add ~3 mg) · folate (lentils add ~180 µg) · vitamin C (~40 mg, rec. 95) · iodine (~90 µg, rec. 150) · vitamin D (~2.4 µg, rec. 10 – supplement)",
+         "Calcium (~850 mg inkl. mælk, anb. 950) · jern (linser giver ~3 mg) · folat (linser giver ~180 µg) · vitamin C (~40 mg, anb. 95) · jod (~90 µg, anb. 150) · vitamin D (~2,4 µg, anb. 10 – tilskud)"],
+ microNote:["Estimated for the original plan version.","Estimeret for den oprindelige version af planen."],
+ per100:["Values per 100 g","Værdier pr. 100 g"],
+ source:["Values are estimates from standard Danish nutrient data.","Værdierne er estimater fra standard danske næringsdata."]
+};
 
 const $=s=>document.querySelector(s);
 const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const fmt=n=>(Math.round(n*10)/10).toString().replace('.',',');
+let lang=store.get('lang',(navigator.language||'').toLowerCase().startsWith('da')?'da':'en');
+const tr=x=>Array.isArray(x)?x[lang==='da'?1:0]:x;
+const u=k=>tr(UI[k]);
+const fmt=n=>{const s=(Math.round(n*10)/10).toString();return lang==='da'?s.replace('.',','):s};
+const macros=(p,f,c,fib)=>`${u('P')} ${fmt(p)} · ${u('F')} ${fmt(f)} · ${u('C')} ${fmt(c)}`+(fib!=null?` · ${u('Fib')} ${fmt(fib)}`:'');
 
 function renderPlan(){
   const [p,c,f]=DAY.split;
-  let h=`<div class="card sum"><div class="lbl">Daily total</div><div class="big">~${DAY.kcal} kcal</div>
-   <div class="macros"><div><b>${DAY.p} g</b><span>Protein</span></div><div><b>${DAY.c} g</b><span>Carbs</span></div><div><b>${DAY.f} g</b><span>Fat</span></div><div><b>${DAY.fib} g</b><span>Fiber</span></div></div>
+  const open=[...document.querySelectorAll('.meal.open')].map(e=>e.id);
+  let h=`<div class="card sum"><div class="lbl">${u('daily')}</div><div class="big">~${DAY.kcal} kcal</div>
+   <div class="macros"><div><b>${DAY.p} g</b><span>${u('protein')}</span></div><div><b>${DAY.c} g</b><span>${u('carbs')}</span></div><div><b>${DAY.f} g</b><span>${u('fat')}</span></div><div><b>${DAY.fib} g</b><span>${u('fiber')}</span></div></div>
    <div class="split"><div style="width:${p}%;background:var(--accent)"></div><div style="width:${c}%;background:#4cc38a"></div><div style="width:${f}%;background:#5b8bd6"></div><div style="flex:1;background:var(--line)"></div></div>
-   <div class="legend"><span><i style="background:var(--accent)"></i>Protein ${p}%</span><span><i style="background:#4cc38a"></i>Carbs ${c}%</span><span><i style="background:#5b8bd6"></i>Fat ${f}%</span></div></div>`;
+   <div class="legend"><span><i style="background:var(--accent)"></i>${u('protein')} ${p}%</span><span><i style="background:#4cc38a"></i>${u('carbs')} ${c}%</span><span><i style="background:#5b8bd6"></i>${u('fat')} ${f}%</span></div></div>`;
   MEALS.forEach((m,i)=>{
     const t=m.tot;
-    h+=`<div class="card meal" id="m${i}"><div class="mhead" onclick="this.parentNode.classList.toggle('open')">
-      <div class="badge">${m.short}</div><div><div class="mtitle">${m.name}</div><div class="mmeta">${m.key} · ${t[0]} kcal · ${fmt(t[1])} g protein</div></div><div class="chev"></div></div>
-      <div class="mbody">${m.items.map(it=>`<div class="ing"><div>${it[0]}<small>${it[1]}${it[2]!=null?` · P ${fmt(it[3])} · F ${fmt(it[4])} · C ${fmt(it[5])} · Fib ${fmt(it[6])}`:''}</small></div><div class="k">${it[2]!=null?it[2]+' kcal':''}</div></div>`).join('')}
-      <div class="tot"><span class="pill a">${t[0]} kcal</span><span class="pill">P ${fmt(t[1])}</span><span class="pill">F ${fmt(t[2])}</span><span class="pill">C ${fmt(t[3])}</span><span class="pill">Fib ${fmt(t[4])}</span></div>
-      ${m.swaps?`<div class="note" style="margin-top:10px">See <b>Info → Lunch swaps</b> for alternatives.</div>`:''}</div></div>`;
+    h+=`<div class="card meal ${open.includes('m'+i)?'open':''}" id="m${i}"><div class="mhead" onclick="this.parentNode.classList.toggle('open')">
+      <div class="badge">${tr(m.short)}</div><div><div class="mtitle">${tr(m.name)}</div><div class="mmeta">${tr(m.key)} · ${t[0]} kcal · ${fmt(t[1])} ${u('gProtein')}</div></div><div class="chev"></div></div>
+      <div class="mbody">${m.items.map(it=>`<div class="ing"><div>${tr(it[0])}<small>${tr(it[1])}${it[2]!=null?' · '+macros(it[3],it[4],it[5],it[6]):''}</small></div><div class="k">${it[2]!=null?it[2]+' kcal':''}</div></div>`).join('')}
+      <div class="tot"><span class="pill a">${t[0]} kcal</span><span class="pill">${u('P')} ${fmt(t[1])}</span><span class="pill">${u('F')} ${fmt(t[2])}</span><span class="pill">${u('C')} ${fmt(t[3])}</span><span class="pill">${u('Fib')} ${fmt(t[4])}</span></div>
+      ${m.swaps?`<div class="note" style="margin-top:10px">${u('seeSwaps')}</div>`:''}</div></div>`;
   });
   $('#plan').innerHTML=h;
 }
 
 function renderShop(){
   const done=store.get('shop',{});
-  let total=0,count=0,checked=0,h='';
+  let count=0,checked=0,h='';
   SHOP.forEach(([cat,its])=>{
-    h+=`<div class="sec">${cat}</div>`;
+    h+=`<div class="sec">${tr(cat)}</div>`;
     its.forEach(([id,n,q,pr])=>{
-      count++; if(pr) total+=pr; if(done[id]) checked++;
-      h+=`<div class="item ${done[id]?'done':''}" onclick="tog('${id}')"><div class="box">${done[id]?'✓':''}</div><div class="nm">${n}${q?`<small>${q}</small>`:''}</div><div class="pr">${pr?'~'+pr+' kr':''}</div></div>`;
+      count++; if(done[id]) checked++;
+      h+=`<div class="item ${done[id]?'done':''}" onclick="tog('${id}')"><div class="box">${done[id]?'✓':''}</div><div class="nm">${tr(n)}${tr(q)?`<small>${tr(q)}</small>`:''}</div><div class="pr">${pr?'~'+pr+' kr':''}</div></div>`;
     });
   });
-  h+=`<div class="card note" style="margin-top:18px">Prices are approximate (REMA 1000, Nov 2026). Original total with potatoes + apples <b>≈ 300 kr</b>; blueberries and almonds add ~25–35 kr.</div>
-   <button class="btn" onclick="resetShop()">Clear all ticks</button>`;
+  h+=`<div class="card note" style="margin-top:18px">${u('priceNote')}</div>
+   <button class="btn" onclick="resetShop()">${u('clear')}</button>`;
   $('#shop').innerHTML=h;
-  if(cur==='shop') setSub(`${checked} of ${count} in the basket`);
+  if(cur==='shop') setSub(u('basket')(checked,count));
 }
 function tog(id){const d=store.get('shop',{});d[id]=!d[id];store.set('shop',d);renderShop()}
 function resetShop(){store.set('shop',{});renderShop()}
 
 function renderInfo(){
-  let h=`<div class="sec">Lunch swaps</div><div class="card">
-   <div class="swap"><b>Tuna → 100 g chicken strips</b> (raw basis)<div class="note">106 kcal · P 23,5 · F 1,5 · C 0<br>Lunch becomes 387 kcal · P 36,9 · F 5,0 · C 44,7 · Fib 10,8<br>Day becomes ~1435 kcal · P 142 · F 29 · C 142 · Fib 30</div></div>
-   <div class="swap"><b>Rye bread → chicken salad base</b> (replaces 2 slices rye)
-   <table style="margin-top:6px"><tr><th>Base</th><th>kcal</th><th>P</th><th>F</th><th>C</th><th>Fib</th></tr>
-   ${[["Whole-wheat pasta 50 g dry",175,6,1,33,4],["Chickpeas 200 g drained",240,16,5,36,12],["Red lentils 60 g dry",205,14,1,30,6.5],["Boiled potatoes 200 g",155,4,0.5,34,3.5],["Brown rice 50 g dry",175,4,1.5,37,2]].map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`).join('')}</table></div></div>
-  <div class="sec">Micronutrients</div><div class="card note">
-   <p><span class="tag ok">Adequate</span>Vit A, B6, B12, niacin, magnesium, potassium, selenium, sodium (~4 g salt)</p><br>
-   <p><span class="tag lo">Slightly low</span>B1, B2, zinc, vitamin E (almonds help E + Mg)</p><br>
-   <p><span class="tag bad">Low</span>Calcium (~850 mg incl. milk, rec. 950) · iron (lentils add ~3 mg) · folate (lentils add ~180 µg) · vitamin C (~40 mg, rec. 95) · iodine (~90 µg, rec. 150) · vitamin D (~2,4 µg, rec. 10 – supplement)</p>
-   <p style="margin-top:10px;font-size:12px">Estimated for the original plan version.</p></div>
-  <div class="sec">Values per 100 g</div><div class="card"><table><tr><th>Food</th><th>kcal</th><th>P</th><th>F</th><th>C</th><th>Fib</th></tr>
-   ${PER100.map(r=>`<tr><td>${r[0]}</td>${r.slice(1).map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`).join('')}</table></div>
-  <div class="card note">Values are estimates from standard Danish nutrient data.</div>`;
-  $('#info').innerHTML=h;
+  const row=r=>`<tr><td>${tr(r[0])}</td>${r.slice(1).map(v=>`<td>${fmt(v)}</td>`).join('')}</tr>`;
+  const head=first=>`<tr><th>${first}</th><th>kcal</th><th>${u('P')}</th><th>${u('F')}</th><th>${u('C')}</th><th>${u('Fib')}</th></tr>`;
+  $('#info').innerHTML=`<div class="sec">${u('swaps')}</div><div class="card">
+   <div class="swap">${u('swap1')}<div class="note">106 kcal · ${macros(23.5,1.5,0)}<br>${u('lunchBecomes')} 387 kcal · ${macros(36.9,5.0,44.7,10.8)}<br>${u('dayBecomes')} ~1435 kcal · ${macros(142,29,142,30)}</div></div>
+   <div class="swap">${u('swap2')}<table style="margin-top:6px">${head(u('base'))}${BASES.map(row).join('')}</table></div></div>
+  <div class="sec">${u('micro')}</div><div class="card note">
+   <p><span class="tag ok">${u('ok')}</span>${u('okTxt')}</p><br>
+   <p><span class="tag lo">${u('lo')}</span>${u('loTxt')}</p><br>
+   <p><span class="tag bad">${u('bad')}</span>${u('badTxt')}</p>
+   <p style="margin-top:10px;font-size:12px">${u('microNote')}</p></div>
+  <div class="sec">${u('per100')}</div><div class="card"><table>${head(u('food'))}${PER100.map(row).join('')}</table></div>
+  <div class="card note">${u('source')}</div>`;
 }
 
 let cur='plan';
-const SUBS={plan:'~1500 kcal · high protein · REMA 1000',info:'Swaps, nutrients & reference values'};
-const TITLES={plan:'Madplan',shop:'Indkøbsliste',info:'Info'};
 function setSub(s){$('#subtitle').textContent=s}
 function show(p){
   cur=p;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
   document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on',s.id===p));
-  $('#title').textContent=TITLES[p];
-  if(p==='shop') renderShop(); else setSub(SUBS[p]);
-  window.scrollTo(0,0); store.set('tab',p);
+  $('#title').textContent=u({plan:'tPlan',shop:'tShop',info:'tInfo'}[p]);
+  if(p==='shop') renderShop(); else setSub(u(p==='plan'?'subPlan':'subInfo'));
+  store.set('tab',p);
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.p));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{show(b.dataset.p);window.scrollTo(0,0)});
 
-function setTheme(t){document.body.className=t;store.set('theme',t);renderOpts();
-  const m=document.querySelector('meta[name=theme-color]');}
-function renderOpts(){const t=document.body.className;
-  $('#opts').innerHTML=THEMES.map(([id,n,d,sw])=>`<div class="opt ${t===id?'on':''}" onclick="setTheme('${id}');closeSheet()"><div class="sw" style="background:${sw};border:1px solid #ddd"></div><div><b>${n}</b><span>${d}</span></div></div>`).join('')}
-function openSheet(){renderOpts();$('#sheet').classList.add('on')}
-function closeSheet(){$('#sheet').classList.remove('on')}
+function setLang(l){
+  lang=l;store.set('lang',l);document.documentElement.lang=l;
+  document.querySelectorAll('.lang button').forEach(b=>b.classList.toggle('on',b.dataset.l===l));
+  document.querySelectorAll('nav button').forEach(b=>b.textContent=u({plan:'tabPlan',shop:'tabShop',info:'tabInfo'}[b.dataset.p]));
+  renderPlan();renderShop();renderInfo();show(cur);
+}
+document.querySelectorAll('.lang button').forEach(b=>b.onclick=()=>setLang(b.dataset.l));
 
 document.body.className='t2';
-renderPlan();renderShop();renderInfo();show(store.get('tab','plan'));
+cur=store.get('tab','plan');
+setLang(lang);
 </script>
 </body>
 </html>
