@@ -1,0 +1,14 @@
+{
+  "name": "house-walk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 3D house to walk around in, packaged as an Android app",
+  "scripts": {
+    "bundle": "esbuild web/src/main.js --bundle --minify --target=chrome80 --log-level=warning --outfile=build/assets/game.js",
+    "build": "./build.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
