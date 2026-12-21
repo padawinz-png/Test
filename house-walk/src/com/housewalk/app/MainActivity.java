@@ -127,6 +127,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        updater.onResume();
         web.evaluateJavascript("window.gamePause && gamePause(false)", null);
     }
 

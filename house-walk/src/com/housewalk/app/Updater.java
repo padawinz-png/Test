@@ -6,7 +6,9 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -39,6 +41,7 @@ class Updater {
     private final String base;
     private volatile JSONObject latest;
     private boolean busy;
+    private boolean asking;
 
     Updater(Activity activity, Listener listener) { this(activity, listener, BASE); }
 
@@ -78,6 +81,19 @@ class Updater {
             check();
             return;
         }
+        if (!allowed()) {
+            // Ask first: Android drops an install that has to stop for this permission.
+            send("permission");
+            activity.runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    asking = true;
+                    activity.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + activity.getPackageName())));
+                }
+            });
+            return;
+        }
         run("downloading", new Task() {
             @Override
             public void run() throws Exception {
@@ -101,6 +117,18 @@ class Updater {
                 }
             }
         });
+    }
+
+    private boolean allowed() {
+        return Build.VERSION.SDK_INT < 26 || activity.getPackageManager().canRequestPackageInstalls();
+    }
+
+    /** Continues after the user comes back from the permission screen. */
+    void onResume() {
+        if (!asking) return;
+        asking = false;
+        if (allowed()) install();
+        else fail("Turn on \"Allow from this source\" for House Walk first.");
     }
 
     /** Reads the installer's answer. Android closes the game itself when an update succeeds. */
@@ -179,7 +207,7 @@ class Updater {
     }
 
     /** Runs one job at a time away from the main thread. */
-    private void run(String state, final Task task) {
+    private void run(final String state, final Task task) {
         synchronized (this) {
             if (busy) return;
             busy = true;
@@ -190,10 +218,10 @@ class Updater {
             public void run() {
                 try {
                     task.run();
+                    // Handed over to Android's installer: allow another try if it is dismissed.
+                    if (state.equals("downloading")) synchronized (Updater.this) { busy = false; }
                 } catch (Exception e) {
                     fail("Something went wrong.");
-                } finally {
-                    synchronized (Updater.this) { busy = false; }
                 }
             }
         }, "updater").start();
@@ -202,6 +230,10 @@ class Updater {
     private void fail(String reason) { send("failed-install", "reason", reason); }
 
     private void send(String state, Object... extras) {
+        // The job is over before its result shows, so a quick tap on Update always counts.
+        if (!state.equals("checking") && !state.equals("downloading") && !state.equals("installing")) {
+            synchronized (this) { busy = false; }
+        }
         final JSONObject o = new JSONObject();
         try {
             o.put("state", state);
