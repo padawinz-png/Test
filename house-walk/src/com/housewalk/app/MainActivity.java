@@ -9,14 +9,17 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Toast;
 
 /** Shows the bundled game full screen. The app needs no permissions and no network. */
 public class MainActivity extends Activity {
+    private static int restarts;
     private WebView web;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state == null) restarts = 0;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (Build.VERSION.SDK_INT >= 28) {
             // Draw behind the camera cut-out. The page keeps its buttons clear of it.
@@ -35,7 +38,12 @@ public class MainActivity extends Activity {
             @Override
             public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
                 // Android may stop the page to free memory. Start again instead of crashing.
-                recreate();
+                if (++restarts <= 2) {
+                    recreate();
+                } else {
+                    Toast.makeText(MainActivity.this, R.string.failed, Toast.LENGTH_LONG).show();
+                    finish();
+                }
                 return true;
             }
         });
