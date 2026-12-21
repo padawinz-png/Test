@@ -90,7 +90,9 @@ export function buildGarden(b, rooms, sound) {
       normal.setXYZ(i, u.x, u.y, u.z);
     }
     const c = new THREE.Color(color).multiplyScalar(0.85 + q() * 0.3);
-    b.add('foliage', c, g, new THREE.Matrix4().makeTranslation(x, y, z));
+    const { uv } = g.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7 * rad, uv.getY(i) * 3.5 * rad);
+    b.add('foliage', c, g, new THREE.Matrix4().makeTranslation(x, y, z), null, true);
   }
 
   function fir(x, z, s, color) {
