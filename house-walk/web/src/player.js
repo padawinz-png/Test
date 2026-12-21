@@ -1,4 +1,5 @@
-import { groundHeight, UP } from './house.js';
+import { groundHeight, GROUND, UP } from './house.js';
+import { YARD } from './garden.js';
 
 const RADIUS = 0.27;
 const HEIGHT = 1.72;
@@ -12,17 +13,20 @@ export class Player {
     this.y = -0.25;
     this.z = 15.5;
     this.yaw = 0; // 0 looks towards -z, at the front door
-    this.pitch = 0;
+    this.pitch = -0.1;
     this.speed = 0;
     this.vx = 0;
     this.vz = 0;
     this.fall = 0;
     this.stride = 0;
+    this.pace = 1;
+    this.flying = false;
   }
 
   // Moves in small slices so a slow frame can never skip through a wall.
   walk(dir, dt) {
-    const pace = 2.0 + 1.4 * Math.max(0, Math.hypot(dir.x, dir.y) - 0.8) * 5;
+    if (this.flying) return this.fly(dir, dt);
+    const pace = (2.0 + 1.4 * Math.max(0, Math.hypot(dir.x, dir.y) - 0.8) * 5) * this.pace;
     const [s, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
     const wantX = (dir.x * c + dir.y * s) * pace;
     const wantZ = (dir.y * c - dir.x * s) * pace;
@@ -42,6 +46,19 @@ export class Player {
     const before = Math.floor(this.stride / 0.72);
     this.stride += moved;
     return Math.floor(this.stride / 0.72) !== before;
+  }
+
+  // Debug option: moves where the camera looks and ignores walls and gravity.
+  fly(dir, dt) {
+    const d = 4 * this.pace * dt;
+    const [s, c] = [Math.sin(this.yaw), Math.cos(this.yaw)];
+    const level = Math.cos(this.pitch);
+    const within = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    this.x = within(this.x + (dir.x * c + dir.y * s * level) * d, YARD.x0 + 0.5, YARD.x1 - 0.5);
+    this.z = within(this.z + (dir.y * c * level - dir.x * s) * d, YARD.z0 + 0.5, YARD.z1 - 0.5);
+    this.y = within(this.y - dir.y * Math.sin(this.pitch) * d, GROUND, 14);
+    this.speed = this.vx = this.vz = this.fall = 0;
+    return false;
   }
 
   settle(dt) {

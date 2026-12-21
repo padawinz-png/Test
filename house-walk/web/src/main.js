@@ -9,6 +9,10 @@ import { buildGarden, makeSky } from './garden.js';
 import { Controls } from './controls.js';
 import { EYE, Player } from './player.js';
 import { Sound } from './audio.js';
+import { gunModel, Shotgun } from './shotgun.js';
+import { debugMenu } from './debug.js';
+import { loadSettings } from './settings.js';
+import { Updates } from './updates.js';
 
 const $ = (id) => document.getElementById(id);
 const REACH = 2.5;
@@ -38,6 +42,7 @@ class Game {
     this.camera = new THREE.PerspectiveCamera(68, 1, 0.06, 320);
     this.camera.rotation.order = 'YXZ';
     this.sound = new Sound();
+    this.settings = loadSettings();
     this.rooms = makeRooms();
     this.builder = new Builder(this.scene, new Materials(makeTextures()));
     const house = buildHouse(this.builder, this.rooms, this.sound);
@@ -62,6 +67,7 @@ class Game {
     this.walls = this.builder.colliders.filter((c) => c.wall);
     this.makeAvatar();
     this.makeMirror();
+    this.gun = new Shotgun(this);
 
     this.times = prepare();
     this.time = 'day';
@@ -73,10 +79,28 @@ class Game {
 
     this.clock = 0;
     this.near = (room) => room === this.room || Math.hypot(this.player.x - room.lamp.x, this.player.z - room.lamp.z) < 9;
-    this.scale = Math.min(window.devicePixelRatio || 1, 2);
     this.ray = new THREE.Raycaster();
-    this.resize();
+    this.applySettings();
     renderer.shadowMap.needsUpdate = true;
+  }
+
+  applySettings() {
+    const s = this.settings;
+    this.player.pace = s.speed;
+    this.player.flying = s.fly;
+    this.sun.castShadow = s.shadows;
+    this.renderer.shadowMap.needsUpdate = true;
+    // 0 means automatic: start sharp, and let tune() lower it if needed.
+    if (s.resolution !== this.resolution) {
+      this.resolution = s.resolution;
+      this.scale = s.resolution || Math.min(window.devicePixelRatio || 1, 2);
+    }
+    this.resize();
+  }
+
+  goTo(room) {
+    const [x, z, yaw] = SPOTS[room.id];
+    Object.assign(this.player, { x, z, yaw, y: room.outdoor ? -0.25 : room.y, pitch: -0.14, vx: 0, vz: 0, fall: 0 });
   }
 
   makeAvatar() {
@@ -90,11 +114,20 @@ class Game {
       b.box('fabric', top, 0, 0.88, 0, 0.42, 0.52, 0.23, { r: 0.09 });
       for (const s of [-1, 1]) {
         b.ball('gloss', '#2b2b2b', s * 0.042, 1.59, -0.105, 0.014, { seg: 10 });
-        b.box('fabric', top, s * 0.25, 0.9, 0, 0.11, 0.47, 0.13, { r: 0.05, rz: s * 0.09 });
-        b.ball('paint', skin, s * 0.275, 0.85, 0, 0.05, { seg: 12 });
         b.box('fabric', jeans, s * 0.1, 0.06, 0, 0.17, 0.86, 0.19, { r: 0.06 });
         b.box('gloss', '#f4f1ea', s * 0.1, 0, -0.04, 0.12, 0.08, 0.28, { r: 0.035 });
       }
+      // Both hands hold the shotgun.
+      b.tube('fabric', top, [[0.2, 1.33, 0], [0.31, 1.1, 0.0], [0.22, 0.98, -0.15]], 0.052);
+      b.tube('fabric', top, [[-0.2, 1.33, 0], [-0.3, 1.12, -0.2], [-0.12, 1.12, -0.4]], 0.052);
+      b.ball('paint', skin, 0.21, 0.98, -0.18, 0.05, { seg: 12 });
+      b.ball('paint', skin, -0.09, 1.14, -0.44, 0.05, { seg: 12 });
+      b.at(0.2, 1.02, -0.2, 0, () => {
+        const m = b.m;
+        b.m = m.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.55, 0.75, 0)));
+        gunModel(b);
+        b.m = m;
+      });
       b.box('paint', '#b96a5a', 0, 1.515, -0.112, 0.05, 0.01, 0.015, { r: 0.004 });
     });
     this.avatar.traverse((o) => {
@@ -107,6 +140,7 @@ class Game {
     const { matrix, w, h } = this.mirrorInfo;
     this.mirror = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 640, textureHeight: 480, color: '#c9d2d2', multisample: 2 });
     this.mirror.applyMatrix4(matrix);
+    this.mirror.getReflectionCamera?.(this.camera).layers.set(0);
     this.mirror.getReflectionCamera?.(this.camera).layers.enable(AVATAR_LAYER);
     this.scene.add(this.mirror);
     // Cheap stand-in when the player is too far away to see a reflection.
@@ -166,6 +200,7 @@ class Game {
         AMB.copy(r.lampColor).multiplyScalar(lit * 0.3);
         u.uAmbient.value.add(AMB);
       }
+      if (r === this.room && this.gun?.glow) u.uAmbient.value.add(AMB.set('#ffb35c').multiplyScalar(this.gun.glow * 0.7));
     }
   }
 
@@ -194,9 +229,9 @@ class Game {
   update(dt, dir, look) {
     this.clock += dt;
     const p = this.player;
-    const k = 0.0044;
+    const k = 0.0052 * this.settings.look;
     p.yaw -= look.x * k;
-    p.pitch = THREE.MathUtils.clamp(p.pitch - look.y * k, -1.35, 1.35);
+    p.pitch = THREE.MathUtils.clamp(p.pitch - look.y * k * (this.settings.invert ? -1 : 1), -1.35, 1.35);
     const stepped = p.walk(dir, dt);
     const room = roomAt(this.rooms, p.x, p.y, p.z);
     if (room !== this.room) {
@@ -204,7 +239,7 @@ class Game {
       this.onRoom?.(room.name);
     }
     if (stepped) this.sound.step(p.surface(room));
-    const bob = Math.sin((p.stride / 0.72) * Math.PI) ** 2 * 0.028 * Math.min(1, p.speed / 2);
+    const bob = !this.settings.bob ? 0 : Math.sin((p.stride / 0.72) * Math.PI) ** 2 * 0.028 * Math.min(1, p.speed / 2);
     this.camera.position.set(p.x, p.y + EYE + bob, p.z);
     this.camera.rotation.set(p.pitch, p.yaw, 0);
 
@@ -223,6 +258,8 @@ class Game {
       this.avatar.position.set(p.x, p.y, p.z);
       this.avatar.rotation.y = p.yaw;
     }
+    this.gun.update(dt, room, p);
+    this.camera.rotation.x += this.gun.kick * 0.05;
     this.target = this.pick(CENTRE);
   }
 
@@ -242,8 +279,13 @@ class Game {
     this.renderer.setPixelRatio(this.scale);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // Keep a comfortable view in both wide and tall windows.
-    this.camera.fov = w > h ? 66 : 80;
+    // The setting is the width of the view on a tall screen. Height follows from it,
+    // within limits, so short phones do not get a stretched picture.
+    const tall = 2 * Math.atan(Math.tan((this.settings.fov * Math.PI) / 360) / this.camera.aspect);
+    this.camera.fov = THREE.MathUtils.clamp((tall * 180) / Math.PI, 40, w > h ? 66 : 108);
+    // With the debug menu open, centre the view in the part still showing.
+    if (this.covered) this.camera.setViewOffset(w, h, 0, h * this.covered * 0.5, w, h);
+    else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
   }
 
@@ -255,7 +297,8 @@ class Game {
     s.n += 1;
     if (s.t < 2) return;
     const fps = s.n / s.t;
-    if (fps < 42 && this.scale > 0.8) {
+    this.fps = fps;
+    if (!this.resolution && fps < 42 && this.scale > 0.8) {
       this.scale = Math.max(0.75, this.scale * 0.85);
       this.resize();
     }
@@ -263,6 +306,12 @@ class Game {
   }
 }
 
+// Where the debug menu puts the player: x, z and the way to face.
+const SPOTS = {
+  outside: [7.1, 15.5, 0], living: [4.6, 9.3, 0.75], study: [4.3, 1.7, 1.7], hall: [7.0, 8.9, 0],
+  utility: [8.6, 1.6, -1.57], kitchen: [8.5, 6.6, -1.2], bedroom: [4.5, 8.9, 0.7], kids: [4.5, 1.6, 2.1],
+  landing: [7.0, 1.3, 3.14], bath: [8.8, 1.9, -1.8], music: [8.6, 6.1, -0.9],
+};
 const BULB_ON = new THREE.Color('#fff0d2').multiplyScalar(2.2);
 const BOUNCE = new THREE.Color('#fff4e4');
 const AMB = new THREE.Color();
@@ -292,6 +341,21 @@ function boot() {
     if (playing) use(game.pick(new THREE.Vector2((x / window.innerWidth) * 2 - 1, 1 - (y / window.innerHeight) * 2)));
   });
 
+  const updates = new Updates($('update'));
+  const showTime = () => {
+    const next = ORDER[(ORDER.indexOf(game.time) + 1) % ORDER.length];
+    $('time').dataset.time = game.time;
+    $('time').setAttribute('aria-label', `Change to ${TIMES[next].label.toLowerCase()}`);
+  };
+  const menu = debugMenu($('menu'), game, game.settings, { onTime: showTime, updates });
+  $('debug').addEventListener('click', () => (menu.isOpen ? menu.close() : menu.open()));
+  // The Android back button closes the menu first. Returns whether it did.
+  window.gameBack = () => {
+    const was = menu.isOpen;
+    menu.close();
+    return was;
+  };
+
   let playing = false;
   let label = '';
   let fade;
@@ -303,16 +367,19 @@ function boot() {
     fade = setTimeout(() => el.classList.remove('on'), 2200);
   };
   $('use').addEventListener('click', () => use(game.target));
+  const shoot = () => {
+    if (!playing) return;
+    game.sound.start();
+    game.gun.fire();
+  };
+  // Fires on touch, not on release, so it feels instant.
+  $('fire').addEventListener('pointerdown', shoot);
+  $('fire').addEventListener('click', (e) => { if (e.detail === 0) shoot(); });
   $('time').addEventListener('click', () => {
     game.nextTime();
     game.sound.click();
     showTime();
   });
-  const showTime = () => {
-    const next = ORDER[(ORDER.indexOf(game.time) + 1) % ORDER.length];
-    $('time').dataset.time = game.time;
-    $('time').setAttribute('aria-label', `Change to ${TIMES[next].label.toLowerCase()}`);
-  };
   $('mute').addEventListener('click', () => {
     const m = !game.sound.muted;
     game.sound.mute(m);
@@ -321,6 +388,7 @@ function boot() {
   });
   $('start').addEventListener('click', () => {
     playing = true;
+    game.gun.ready = true;
     game.sound.start();
     game.sound.resume();
     document.body.classList.add('playing');
@@ -330,6 +398,7 @@ function boot() {
   window.addEventListener('keydown', (e) => {
     if (e.repeat || !playing) return;
     if (e.code === 'KeyE') use(game.target);
+    if (e.code === 'KeyF') shoot();
     if (e.code === 'KeyT') $('time').click();
   });
   window.addEventListener('resize', () => game.resize());
@@ -346,6 +415,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => window.gamePause(document.hidden));
 
   const step = (dt) => {
+    $('fire').hidden = !game.settings.gun;
     game.update(dt, playing ? controls.direction() : { x: 0, y: 0 }, playing ? controls.takeLook(dt) : { x: 0, y: 0 });
     const text = playing && game.target ? game.target.label() : '';
     if (text !== label) {
@@ -354,19 +424,36 @@ function boot() {
       if (text) $('use').firstElementChild.textContent = text;
     }
   };
+  let statsAt = 0;
+  const showStats = (now) => {
+    $('stats').hidden = !game.settings.stats || !playing;
+    if ($('stats').hidden || now - statsAt < 250) return;
+    statsAt = now;
+    const p = game.player;
+    const i = renderer.info.render;
+    $('stats').textContent = [
+      `${Math.round(game.fps ?? 0)} fps`,
+      `${renderer.domElement.width} × ${renderer.domElement.height} px`,
+      `${i.calls} draws, ${Math.round(i.triangles / 1000)}k triangles`,
+      `x ${p.x.toFixed(1)}  y ${p.y.toFixed(1)}  z ${p.z.toFixed(1)}`,
+    ].join('\n');
+  };
   let last = performance.now();
   const frame = (now) => {
-    const dt = Math.min(0.1, (now - last) / 1000);
+    const real = Math.max(0, (now - last) / 1000); // the first frame can be dated before `last`
+    const dt = Math.min(0.1, real);
     last = now;
     step(dt);
     game.render();
-    if (playing && !document.hidden) game.tune(dt);
+    if (playing && !document.hidden) game.tune(real);
+    showStats(now);
   };
   showTime();
   step(0);
   game.render();
   document.body.classList.add('ready');
   renderer.setAnimationLoop(frame);
+  updates.check();
   window.game = Object.assign(game, { step, controls, loop: (on) => renderer.setAnimationLoop(on ? frame : null) });
 }
 

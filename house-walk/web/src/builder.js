@@ -86,7 +86,16 @@ export class Builder {
       mesh.receiveShadow = !see;
       if (see) mesh.renderOrder = 1;
       parent.add(mesh);
-      if (parent === this.scene) material.userData.room.meshes.push(mesh);
+      if (parent !== this.scene) continue;
+      material.userData.room.meshes.push(mesh);
+      // Where each shape sits in the merged mesh, so shots can skip most of it.
+      let start = 0;
+      mesh.userData.pieces = list.map((g) => {
+        g.computeBoundingBox();
+        const piece = { box: g.boundingBox, start, end: start + g.attributes.position.count };
+        start = piece.end;
+        return piece;
+      });
     }
     this.batches.clear();
   }

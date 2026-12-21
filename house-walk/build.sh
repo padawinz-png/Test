@@ -17,4 +17,15 @@ cp build/base.apk build/unsigned.apk && (cd build/dex && zip -q ../unsigned.apk 
 # Every update must be signed with this same key, or Android refuses to install it.
 [ -f housewalk.keystore ] || keytool -genkeypair -keystore housewalk.keystore -storepass housewalk -keypass housewalk -alias housewalk -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=House Walk"
 "$BT/apksigner" sign --v4-signing-enabled false --ks housewalk.keystore --ks-pass pass:housewalk --out HouseWalk.apk build/aligned.apk
-"$BT/apksigner" verify HouseWalk.apk && echo "Built $(pwd)/HouseWalk.apk"
+"$BT/apksigner" verify HouseWalk.apk
+# version.json is what installed games read to find out about this build.
+node - <<'JS'
+const fs = require('fs');
+const manifest = fs.readFileSync('AndroidManifest.xml', 'utf8');
+const v = JSON.parse(fs.readFileSync('version.json', 'utf8'));
+v.code = Number(manifest.match(/versionCode="(\d+)"/)[1]);
+v.name = manifest.match(/versionName="([^"]+)"/)[1];
+v.sha256 = require('crypto').createHash('sha256').update(fs.readFileSync('HouseWalk.apk')).digest('hex');
+fs.writeFileSync('version.json', JSON.stringify(v, null, 2) + '\n');
+JS
+echo "Built $(pwd)/HouseWalk.apk"

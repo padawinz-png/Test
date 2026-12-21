@@ -98,6 +98,15 @@ export class Sound {
 
   piano(midi) { this.note(midi); }
 
+  shotgun() {
+    this.burst(3200, 0.22, 1, { to: 300 });
+    this.burst(700, 0.7, 0.55, { to: 90 });
+    this.tone(120, 0.32, 0.8, { to: 34 });
+    // Pump: back, then forward.
+    this.burst(1500, 0.06, 0.3, { type: 'bandpass', q: 2, delay: 0.36 });
+    this.burst(2300, 0.05, 0.34, { type: 'bandpass', q: 2, delay: 0.56 });
+  }
+
   tune() {
     // Ode to Joy, opening phrase.
     const m = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62];

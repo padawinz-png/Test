@@ -1,4 +1,4 @@
-// Touch: left thumb walks, right thumb looks, a tap uses things.
+// Touch: the thumb at the lower left walks, any other finger looks, a tap uses things.
 // Keyboard and mouse work too, for Chromebooks and testing in a browser.
 const RADIUS = 58;
 
@@ -22,7 +22,7 @@ export class Controls {
 
   down(e) {
     const walking = [...this.touches.values()].some((t) => t.walk);
-    const walk = e.pointerType !== 'mouse' && !walking && e.clientX < window.innerWidth * 0.42;
+    const walk = e.pointerType !== 'mouse' && !walking && e.clientX < window.innerWidth * 0.5 && e.clientY > window.innerHeight * 0.45;
     this.touches.set(e.pointerId, { walk, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), far: 0 });
     if (walk) {
       this.stick.style.left = `${e.clientX}px`;
