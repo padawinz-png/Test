@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="launcher_bg">#FF6E40</color>
+    <color name="toggle_on">#FF6E40</color>
+    <color name="toggle_off">#99FFFFFF</color>
 </resources>

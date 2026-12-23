@@ -19,13 +19,17 @@ open it, and allow installing from your browser/file app when Android asks.
   shuffle button shuffles; hold and drag to reorder, swipe sideways to remove.
   *Queue → Save as playlist* keeps the current queue. Tap the title in the
   mini player to add what's playing to a playlist.
+- **Full-screen player:** tap the mini player at the bottom. It has large
+  artwork, a seek bar, previous / **back 10 s** / play / **forward 10 s** / next,
+  shuffle, repeat (off → all → this video) and the queue. Its ⋮ menu adds the
+  video to a playlist. Close it with the arrow or the back gesture.
 - **Continues where you stopped:** the app remembers how far you got in each
   video (shown as "continue at 12:30" in lists) and starts from there next time.
   Closing the app or restarting the phone keeps the queue: open the app (or press
   play on your headphones) and it carries on from the same spot. Videos you
   finished start from the beginning again.
 - Lock the phone: controls appear on the lock screen and in the notification
-  shade. Headphone buttons and Bluetooth controls work too.
+  shade, including back/forward 10 seconds (in the expanded notification). Headphone buttons and Bluetooth controls work too.
 - Playback pauses for phone calls and when headphones are unplugged.
 - Swiping the app away while it plays keeps the music going; stop it from the
   notification.

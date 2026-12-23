@@ -57,4 +57,10 @@
     <string name="videos_count">%1$d videos</string>
     <string name="resume_at">continue at %1$s</string>
     <string name="playing_next">Plays next: %1$s</string>
+    <string name="now_playing">Now playing</string>
+    <string name="back_10">Back 10 seconds</string>
+    <string name="forward_10">Forward 10 seconds</string>
+    <string name="repeat_off">Repeat: off</string>
+    <string name="repeat_all">Repeat: all</string>
+    <string name="repeat_one">Repeat: this video</string>
 </resources>

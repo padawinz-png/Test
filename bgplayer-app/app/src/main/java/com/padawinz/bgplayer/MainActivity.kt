@@ -78,6 +78,10 @@ class MainActivity : AppCompatActivity() {
         override fun handleOnBackPressed() = show(Screen.Playlists)
     }
 
+    private val closeNowPlaying = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = hideNowPlaying()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityMainBinding.inflate(layoutInflater)
@@ -88,11 +92,13 @@ class MainActivity : AppCompatActivity() {
             WindowInsetsCompat.CONSUMED
         }
         onBackPressedDispatcher.addCallback(this, backToPlaylists)
+        onBackPressedDispatcher.addCallback(this, closeNowPlaying) // added last, so it goes first
 
         setUpTabs()
         setUpList()
         setUpHeader()
         setUpPlayer()
+        setUpNowPlaying()
 
         b.searchInput.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_SEARCH) { submit(); true } else false
@@ -583,17 +589,69 @@ class MainActivity : AppCompatActivity() {
     // ---- Mini player ----
 
     private fun setUpPlayer() {
-        b.playPause.setOnClickListener {
-            controller?.let { c ->
-                if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
-                if (c.playbackState == Player.STATE_IDLE) c.prepare()
-                if (c.isPlaying) c.pause() else c.play()
-            }
-        }
+        b.playPause.setOnClickListener { togglePlay() }
         b.next.setOnClickListener { controller?.seekToNextMediaItem() }
         b.previous.setOnClickListener { controller?.seekToPrevious() }
         b.queueButton.setOnClickListener { showQueue() }
-        b.playerInfo.setOnClickListener { anchor ->
+        b.playerInfo.setOnClickListener { showNowPlaying() }
+        b.player.setOnClickListener { showNowPlaying() }
+        b.seek.setOnSeekBarChangeListener(SeekListener(b.position))
+    }
+
+    private inner class SeekListener(private val positionView: android.widget.TextView) :
+        SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+            if (fromUser) positionView.text = formatTime(progress.toLong()).ifEmpty { "0:00" }
+        }
+        override fun onStartTrackingTouch(bar: SeekBar) { userSeeking = true }
+        override fun onStopTrackingTouch(bar: SeekBar) {
+            userSeeking = false
+            controller?.seekTo(bar.progress.toLong())
+        }
+    }
+
+    private fun togglePlay() {
+        controller?.let { c ->
+            if (c.playbackState == Player.STATE_ENDED) c.seekToDefaultPosition()
+            if (c.playbackState == Player.STATE_IDLE) c.prepare()
+            if (c.isPlaying) c.pause() else c.play()
+        }
+    }
+
+    /** Jumps [deltaMs] forward (or back, if negative) in the current video. */
+    private fun skipBy(deltaMs: Long) {
+        val c = controller ?: return
+        if (c.currentMediaItem == null) return
+        val duration = c.duration.takeIf { it > 0 }
+        var target = (c.currentPosition + deltaMs).coerceAtLeast(0)
+        if (duration != null) target = target.coerceAtMost(duration - 1_000).coerceAtLeast(0)
+        c.seekTo(target)
+        updateProgress()
+    }
+
+    // ---- Full-screen player ----
+
+    private fun setUpNowPlaying() {
+        val np = b.nowPlaying
+        np.root.isVisible = false
+        np.close.setOnClickListener { hideNowPlaying() }
+        np.playPause.setOnClickListener { togglePlay() }
+        np.previous.setOnClickListener { controller?.seekToPrevious() }
+        np.next.setOnClickListener { controller?.seekToNextMediaItem() }
+        np.back10.setOnClickListener { skipBy(-10_000) }
+        np.forward10.setOnClickListener { skipBy(10_000) }
+        np.queue.setOnClickListener { showQueue() }
+        np.shuffle.setOnClickListener { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+        np.repeat.setOnClickListener {
+            controller?.let {
+                it.repeatMode = when (it.repeatMode) {
+                    Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                    Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                    else -> Player.REPEAT_MODE_OFF
+                }
+            }
+        }
+        np.more.setOnClickListener { anchor ->
             val item = controller?.currentMediaItem ?: return@setOnClickListener
             val menu = PopupMenu(this, anchor)
             menu.menu.add(R.string.add_to_playlist).setOnMenuItemClickListener {
@@ -602,16 +660,34 @@ class MainActivity : AppCompatActivity() {
             menu.menu.add(R.string.show_queue).setOnMenuItemClickListener { showQueue(); true }
             menu.show()
         }
-        b.seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
-                if (fromUser) b.position.text = formatTime(progress.toLong()).ifEmpty { "0:00" }
+        np.seek.setOnSeekBarChangeListener(SeekListener(np.position))
+        // Artwork is 16:9, as wide as the screen allows but never taller than ~40% of it.
+        np.art.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val maxHeight = (resources.displayMetrics.heightPixels * 0.4).toInt()
+            val height = minOf(v.width * 9 / 16, maxHeight)
+            if (height > 0 && v.layoutParams.height != height) {
+                v.post { v.layoutParams = v.layoutParams.apply { this.height = height } }
             }
-            override fun onStartTrackingTouch(bar: SeekBar) { userSeeking = true }
-            override fun onStopTrackingTouch(bar: SeekBar) {
-                userSeeking = false
-                controller?.seekTo(bar.progress.toLong())
-            }
-        })
+        }
+    }
+
+    private fun showNowPlaying() {
+        val view = b.nowPlaying.root
+        if (view.isVisible || controller?.currentMediaItem == null) return
+        closeNowPlaying.isEnabled = true
+        view.isVisible = true
+        view.translationY = b.root.height.toFloat()
+        view.animate().translationY(0f).setDuration(250).start()
+        updatePlayer()
+    }
+
+    private fun hideNowPlaying() {
+        val view = b.nowPlaying.root
+        closeNowPlaying.isEnabled = false
+        if (!view.isVisible) return
+        view.animate().translationY(b.root.height.toFloat()).setDuration(200)
+            .withEndAction { view.isVisible = false }
+            .start()
     }
 
     private val playerListener = object : Player.Listener {
@@ -626,6 +702,7 @@ class MainActivity : AppCompatActivity() {
         val c = controller
         val item = c?.currentMediaItem
         b.player.isVisible = item != null
+        if (item == null && b.nowPlaying.root.isVisible) hideNowPlaying()
         if (c == null || item == null) return
         val meta = item.mediaMetadata
         b.playerTitle.text = meta.title
@@ -639,6 +716,35 @@ class MainActivity : AppCompatActivity() {
         b.buffering.isVisible = c.playbackState == Player.STATE_BUFFERING
         b.next.isEnabled = c.hasNextMediaItem()
         b.next.alpha = if (c.hasNextMediaItem()) 1f else 0.35f
+
+        val np = b.nowPlaying
+        if (np.root.isVisible) {
+            np.title.text = meta.title
+            np.artist.text = meta.artist
+            if (np.art.tag != meta.artworkUri) {
+                np.art.tag = meta.artworkUri
+                np.art.load(meta.artworkUri) { crossfade(true) }
+            }
+            np.playPause.setImageResource(if (c.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
+            np.playPause.contentDescription = getString(if (c.isPlaying) R.string.pause else R.string.play)
+            np.buffering.isVisible = c.playbackState == Player.STATE_BUFFERING
+            np.next.isEnabled = c.hasNextMediaItem()
+            np.next.alpha = if (c.hasNextMediaItem()) 1f else 0.35f
+            val on = ContextCompat.getColor(this, R.color.toggle_on)
+            val off = ContextCompat.getColor(this, R.color.toggle_off)
+            np.shuffle.setColorFilter(if (c.shuffleModeEnabled) on else off)
+            np.repeat.setColorFilter(if (c.repeatMode == Player.REPEAT_MODE_OFF) off else on)
+            np.repeat.setImageResource(
+                if (c.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat
+            )
+            np.repeat.contentDescription = getString(
+                when (c.repeatMode) {
+                    Player.REPEAT_MODE_ALL -> R.string.repeat_all
+                    Player.REPEAT_MODE_ONE -> R.string.repeat_one
+                    else -> R.string.repeat_off
+                }
+            )
+        }
         updateProgress()
     }
 
@@ -653,17 +759,27 @@ class MainActivity : AppCompatActivity() {
             ?: 0L
         val live = c.isCurrentMediaItemLive || item.mediaMetadata.extras?.getBoolean(Track.EXTRA_LIVE) == true
         val known = !live && duration > 0
-        b.seek.isEnabled = known
-        b.seek.max = if (known) duration.toInt() else 1
-        b.seek.progress = if (known) c.currentPosition.toInt() else 0
-        b.seek.secondaryProgress = if (known) c.bufferedPosition.toInt() else 0
-        b.position.text = formatTime(c.currentPosition).ifEmpty { "0:00" }
-        b.duration.text = if (live) getString(R.string.live) else formatTime(duration)
+        val np = b.nowPlaying
+        np.back10.isEnabled = !live
+        np.forward10.isEnabled = known
+        np.back10.alpha = if (live) 0.35f else 1f
+        np.forward10.alpha = if (known) 1f else 0.35f
+        listOf(
+            Triple(b.seek, b.position, b.duration),
+            Triple(np.seek, np.position, np.duration),
+        ).forEach { (seek, position, total) ->
+            seek.isEnabled = known
+            seek.max = if (known) duration.toInt() else 1
+            seek.progress = if (known) c.currentPosition.toInt() else 0
+            seek.secondaryProgress = if (known) c.bufferedPosition.toInt() else 0
+            position.text = formatTime(c.currentPosition).ifEmpty { "0:00" }
+            total.text = if (live) getString(R.string.live) else formatTime(duration)
+        }
     }
 
     private fun snack(message: String) {
         Snackbar.make(b.root, message, Snackbar.LENGTH_LONG)
-            .setAnchorView(if (b.player.isVisible) b.player else null)
+            .setAnchorView(if (b.player.isVisible && !b.nowPlaying.root.isVisible) b.player else null)
             .show()
     }
 }

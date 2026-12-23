@@ -19,6 +19,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.google.common.util.concurrent.Futures
@@ -58,6 +59,8 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true) // pause when headphones are unplugged
             .setWakeMode(C.WAKE_MODE_NETWORK) // keep CPU and Wi-Fi awake while the screen is off
+            .setSeekBackIncrementMs(10_000)
+            .setSeekForwardIncrementMs(10_000)
             .build()
         player.addListener(ErrorRecovery(player))
         progress = ProgressKeeper(player)
@@ -80,6 +83,22 @@ class PlaybackService : MediaSessionService() {
         )
         session = MediaSession.Builder(this, player)
             .setCallback(SessionCallback)
+            // Extra "back 10 s" and "forward 10 s" buttons in the notification and on the lock
+            // screen, next to the usual previous / play / next.
+            .setMediaButtonPreferences(
+                listOf(
+                    CommandButton.Builder(CommandButton.ICON_SKIP_BACK_10)
+                        .setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                        .setDisplayName(getString(R.string.back_10))
+                        .setSlots(CommandButton.SLOT_OVERFLOW)
+                        .build(),
+                    CommandButton.Builder(CommandButton.ICON_SKIP_FORWARD_10)
+                        .setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                        .setDisplayName(getString(R.string.forward_10))
+                        .setSlots(CommandButton.SLOT_OVERFLOW)
+                        .build(),
+                )
+            )
             .setSessionActivity(openApp)
             .build()
     }
