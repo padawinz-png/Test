@@ -1,8 +1,8 @@
 {
- "code": 3,
- "name": "1.2",
+ "code": 4,
+ "name": "1.3",
  "url": "https://github.com/padawinz-png/Test/raw/coo-york-updates/CooYork.apk",
- "size": 74774789,
- "sha256": "e6ff199beb783d15ef4febb2dae04b9aea4f82329cd9261f9b286e7cdde00a17",
- "notes": "Updates from inside the game: look for the green button on the title screen or in the pause menu."
+ "size": 90684308,
+ "sha256": "f57c3dde1600c2ec999f3d83222a2f949500ef4529d44e7a835471149549a114",
+ "notes": "Better graphics everywhere: real grass, leafy trees, rooms behind the windows, puddles, clearer water, sharper streets and shadows, and a properly feathered pigeon."
 }
